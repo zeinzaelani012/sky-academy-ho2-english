@@ -33,4 +33,8 @@ use the editor.
 - Keep chapter lesson content in typed browser-safe data modules separate from the UI engine, so later chapters can reuse the classroom flow.
 - Implement classroom screens as equivalent views within the index route, so the fixed game stage and teacher controls persist through transitions.
 - Persist validated game settings and progress only through browser localStorage after hydration; this app is deliberately local-only.
+- Store the versioned classroom state as profiles with independent progress per difficulty; project only the active record into the reusable game engine so switching never mixes scores or rewards.
+- Validate JSON backups before preview or mutation, and migrate legacy single-team saves only into their original difficulty so existing progress remains intact.
+- Keep Teacher Mode session-only and persist reversible unlock flags per profile/difficulty; FNV-1a PIN hashes are a local convenience mechanism, not authentication.
+- Record attempts on activity entry and best score/time on completion, preserving replay rewards and separating teacher grants from earned power-ups.
 - Scale a 1440×810 stage from viewport dimensions and fullscreen-change events, so every desktop view retains stable control geometry without page scrolling.

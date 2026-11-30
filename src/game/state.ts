@@ -1,29 +1,206 @@
-import type { Difficulty } from './content';
-export const STORAGE_KEY = 'sky-academy-chapter-1';
-export interface GameState { difficulty: Difficulty; music: boolean; volume: number; scores: Record<number, number>; powerUps: number; prologueSeen: boolean; bossComplete: boolean; assessment: Record<number, string>; }
-export const initialState: GameState = { difficulty: 'core', music: false, volume: 35, scores: {}, powerUps: 3, prologueSeen: false, bossComplete: false, assessment: {} };
-export function totalStars(state: GameState): number { return Object.values(state.scores).reduce((sum, n) => sum + n, 0); }
-export function isUnlocked(id: number, state: GameState): boolean { return id === 1 || Boolean(state.scores[id - 1]); }
-export function bossUnlocked(state: GameState): boolean { return Array.from({ length: 8 }, (_, i) => i + 1).every(id => Boolean(state.scores[id])); }
-export function completeStage(state: GameState, id: number, mistakes: number): GameState {
-  const earned = Math.max(1, 3 - mistakes);
-  return { ...state, scores: { ...state.scores, [id]: Math.max(state.scores[id] ?? 0, earned) }, powerUps: state.powerUps + (state.scores[id] ? 0 : 1) };
+import type { Difficulty } from "./content";
+export const STORAGE_KEY = "sky-academy-chapter-1";
+export const powerTypes = [
+  { id: "compass", name: "Clue Compass", symbol: "compass" },
+  { id: "lens", name: "Word Lens", symbol: "search" },
+  { id: "spark", name: "Team Spark", symbol: "sparkles" },
+  { id: "time", name: "Think Time", symbol: "clock" },
+  { id: "look", name: "Second Look", symbol: "eye" },
+  { id: "focus", name: "Focus Flag", symbol: "flag" },
+] as const;
+export type PowerId = (typeof powerTypes)[number]["id"];
+export interface StageRecord {
+  bestScore: number;
+  bestTime: number | null;
+  attempts: number;
 }
+export interface Progress {
+  scores: Record<number, number>;
+  stages: Record<number, StageRecord>;
+  powerUps: number;
+  inventory: Record<PowerId, number>;
+  earnedPowerUps: number;
+  achievements: string[];
+  prologueSeen: boolean;
+  bossComplete: boolean;
+  bossRecord: StageRecord;
+  epilogueSeen: boolean;
+  assessment: Record<number, string>;
+  unlockAll: boolean;
+  unlockBoss: boolean;
+}
+export interface GameState extends Progress {
+  difficulty: Difficulty;
+  music: boolean;
+  volume: number;
+}
+export function freshProgress(): Progress {
+  return {
+    scores: {},
+    stages: {},
+    powerUps: 3,
+    inventory: { compass: 3, lens: 0, spark: 0, time: 0, look: 0, focus: 0 },
+    earnedPowerUps: 0,
+    achievements: [],
+    prologueSeen: false,
+    bossComplete: false,
+    bossRecord: { bestScore: 0, bestTime: null, attempts: 0 },
+    epilogueSeen: false,
+    assessment: {},
+    unlockAll: false,
+    unlockBoss: false,
+  };
+}
+export const initialState: GameState = {
+  ...freshProgress(),
+  difficulty: "core",
+  music: false,
+  volume: 35,
+};
+export function totalStars(state: Progress): number {
+  return Object.values(state.scores).reduce((sum, n) => sum + n, 0);
+}
+export function isUnlocked(id: number, state: Progress): boolean {
+  return id >= 1 && id <= 8 && (state.unlockAll || id === 1 || Boolean(state.scores[id - 1]));
+}
+export function bossUnlocked(state: Progress): boolean {
+  return (
+    state.unlockBoss ||
+    state.bossComplete ||
+    Array.from({ length: 8 }, (_, i) => i + 1).every((id) => Boolean(state.scores[id]))
+  );
+}
+export function earnedAchievements(state: Progress): string[] {
+  return [
+    Object.keys(state.scores).length > 0 ? "First Steps" : "",
+    totalStars(state) >= 12 ? "Star Collector" : "",
+    Object.keys(state.scores).length === 8 ? "Island Explorer" : "",
+    state.bossComplete ? "Academy Champion" : "",
+  ].filter(Boolean);
+}
+export function startAttempt<T extends Progress>(state: T, id: number | "boss"): T {
+  const prior =
+    id === "boss"
+      ? state.bossRecord
+      : (state.stages[id] ?? { bestScore: 0, bestTime: null, attempts: 0 });
+  const record = { ...prior, attempts: prior.attempts + 1 };
+  return id === "boss"
+    ? { ...state, bossRecord: record }
+    : { ...state, stages: { ...state.stages, [id]: record } };
+}
+export function completeStage<T extends Progress>(
+  state: T,
+  id: number,
+  mistakes: number,
+  elapsed = 0,
+): T {
+  const earned = Math.max(1, 3 - mistakes);
+  const first = !state.scores[id];
+  const prior = state.stages[id] ?? { bestScore: 0, bestTime: null, attempts: 1 };
+  const powerId = powerTypes[(id - 1) % powerTypes.length]?.id ?? "compass";
+  const next = {
+    ...state,
+    scores: { ...state.scores, [id]: Math.max(state.scores[id] ?? 0, earned) },
+    stages: {
+      ...state.stages,
+      [id]: {
+        ...prior,
+        bestScore: Math.max(prior.bestScore, Math.max(25, 100 - mistakes * 25)),
+        bestTime: prior.bestTime === null ? elapsed : Math.min(prior.bestTime, elapsed),
+      },
+    },
+    powerUps: state.powerUps + (first ? 1 : 0),
+    inventory: { ...state.inventory, [powerId]: state.inventory[powerId] + (first ? 1 : 0) },
+    earnedPowerUps: state.earnedPowerUps + (first ? 1 : 0),
+  };
+  return { ...next, achievements: earnedAchievements(next) };
+}
+export function completeBoss<T extends Progress>(state: T, mistakes: number, elapsed: number): T {
+  const next = {
+    ...state,
+    bossComplete: true,
+    bossRecord: {
+      ...state.bossRecord,
+      bestScore: Math.max(state.bossRecord.bestScore, Math.max(25, 100 - mistakes * 15)),
+      bestTime:
+        state.bossRecord.bestTime === null ? elapsed : Math.min(state.bossRecord.bestTime, elapsed),
+    },
+  };
+  return { ...next, achievements: earnedAchievements(next) };
+}
+export function consumePower<T extends Progress>(state: T): T {
+  const available = powerTypes.find((p) => state.inventory[p.id] > 0);
+  if (!available) return state;
+  return {
+    ...state,
+    inventory: { ...state.inventory, [available.id]: state.inventory[available.id] - 1 },
+    powerUps: Math.max(0, state.powerUps - 1),
+  };
+}
+export function grantPowers<T extends Progress>(state: T): T {
+  const inventory = { ...state.inventory };
+  let granted = 0;
+  for (const p of powerTypes)
+    if (inventory[p.id] < 1) {
+      inventory[p.id] = 1;
+      granted++;
+    }
+  return { ...state, inventory, powerUps: state.powerUps + granted };
+}
+// Legacy reader preserves Chapter 1 saves made before student profiles were introduced.
 export function readSavedState(raw: string | null): GameState {
-  if (!raw) return { ...initialState };
+  if (!raw) return { ...initialState, ...freshProgress() };
   try {
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== 'object') return { ...initialState };
+    if (!value || typeof value !== "object") return { ...initialState, ...freshProgress() };
     const obj = value as Record<string, unknown>;
     const scores: Record<number, number> = {};
-    if (obj['scores'] && typeof obj['scores'] === 'object') for (const [key, score] of Object.entries(obj['scores'])) {
-      const id = Number(key);
-      if (id >= 1 && id <= 8 && Number.isInteger(id) && typeof score === 'number' && score >= 1 && score <= 3 && Number.isInteger(score)) scores[id] = score;
-    }
+    if (obj["scores"] && typeof obj["scores"] === "object")
+      for (const [key, score] of Object.entries(obj["scores"])) {
+        const id = Number(key);
+        if (
+          id >= 1 &&
+          id <= 8 &&
+          Number.isInteger(id) &&
+          typeof score === "number" &&
+          score >= 1 &&
+          score <= 3 &&
+          Number.isInteger(score)
+        )
+          scores[id] = score;
+      }
     const assessment: Record<number, string> = {};
-    if (obj['assessment'] && typeof obj['assessment'] === 'object') for (const [key, choice] of Object.entries(obj['assessment'])) {
-      if (Number(key) >= 0 && Number(key) < 4 && ['Not yet', 'With help', 'Confident'].includes(String(choice))) assessment[Number(key)] = String(choice);
-    }
-    return { difficulty: ['easy', 'core', 'challenging'].includes(String(obj['difficulty'])) ? obj['difficulty'] as Difficulty : 'core', music: obj['music'] === true, volume: typeof obj['volume'] === 'number' ? Math.max(0, Math.min(100, obj['volume'])) : 35, scores, powerUps: typeof obj['powerUps'] === 'number' && Number.isFinite(obj['powerUps']) ? Math.max(0, Math.floor(obj['powerUps'])) : 3, prologueSeen: obj['prologueSeen'] === true, bossComplete: obj['bossComplete'] === true && Object.keys(scores).length === 8, assessment };
-  } catch { return { ...initialState }; }
+    if (obj["assessment"] && typeof obj["assessment"] === "object")
+      for (const [key, choice] of Object.entries(obj["assessment"])) {
+        if (
+          Number(key) >= 0 &&
+          Number(key) < 4 &&
+          ["Not yet", "With help", "Confident"].includes(String(choice))
+        )
+          assessment[Number(key)] = String(choice);
+      }
+    const powerUps =
+      typeof obj["powerUps"] === "number" && Number.isFinite(obj["powerUps"])
+        ? Math.max(0, Math.floor(obj["powerUps"]))
+        : 3;
+    const next: GameState = {
+      ...initialState,
+      ...freshProgress(),
+      difficulty: ["easy", "core", "challenging"].includes(String(obj["difficulty"]))
+        ? (obj["difficulty"] as Difficulty)
+        : "core",
+      music: obj["music"] === true,
+      volume: typeof obj["volume"] === "number" ? Math.max(0, Math.min(100, obj["volume"])) : 35,
+      scores,
+      powerUps,
+      inventory: { ...freshProgress().inventory, compass: powerUps },
+      prologueSeen: obj["prologueSeen"] === true,
+      bossComplete: obj["bossComplete"] === true && Object.keys(scores).length === 8,
+      assessment,
+    };
+    next.achievements = earnedAchievements(next);
+    return next;
+  } catch {
+    return { ...initialState, ...freshProgress() };
+  }
 }

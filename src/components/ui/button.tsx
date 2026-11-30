@@ -9,7 +9,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        adventure: "bg-primary text-primary-foreground shadow-adventure hover:bg-primary-hover font-bold border border-primary-edge",
+        teacher: "bg-reward-soft text-foreground border border-reward hover:bg-secondary font-bold",
+        adventure:
+          "bg-primary text-primary-foreground shadow-adventure hover:bg-primary-hover font-bold border border-primary-edge",
         sky: "bg-card text-foreground shadow-sm border border-border hover:bg-secondary",
         difficulty: "bg-secondary text-secondary-foreground border border-border hover:bg-accent",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",

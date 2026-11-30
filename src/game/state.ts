@@ -208,3 +208,40 @@ export function readSavedState(raw: string | null): GameState {
     return { ...initialState, ...freshProgress() };
   }
 }
+export type TaskOutcome = "first" | "retry" | "revealed";
+export const outcomePoints: Record<TaskOutcome, number> = { first: 1, retry: 0.5, revealed: 0 };
+export function scorePoints(outcomes: TaskOutcome[]): number {
+  return outcomes.reduce((sum, o) => sum + outcomePoints[o], 0);
+}
+export function starsForPercent(percent: number): number {
+  return percent >= 90 ? 3 : percent >= 70 ? 2 : 1;
+}
+/** Saves a scored stage result; best stars, score, and time never decrease. */
+export function completeScoredStage<T extends Progress>(
+  state: T,
+  id: number,
+  points: number,
+  total: number,
+  elapsed: number,
+): T {
+  const percent = total > 0 ? Math.round((points / total) * 1000) / 10 : 0;
+  const first = !state.scores[id];
+  const prior = state.stages[id] ?? { bestScore: 0, bestTime: null, attempts: 1 };
+  const powerId = powerTypes[(id - 1) % powerTypes.length]?.id ?? "compass";
+  const next = {
+    ...state,
+    scores: { ...state.scores, [id]: Math.max(state.scores[id] ?? 0, starsForPercent(percent)) },
+    stages: {
+      ...state.stages,
+      [id]: {
+        ...prior,
+        bestScore: Math.max(prior.bestScore, percent),
+        bestTime: prior.bestTime === null ? elapsed : Math.min(prior.bestTime, elapsed),
+      },
+    },
+    powerUps: state.powerUps + (first ? 1 : 0),
+    inventory: { ...state.inventory, [powerId]: state.inventory[powerId] + (first ? 1 : 0) },
+    earnedPowerUps: state.earnedPowerUps + (first ? 1 : 0),
+  };
+  return { ...next, achievements: earnedAchievements(next) };
+}

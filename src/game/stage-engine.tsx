@@ -1,0 +1,598 @@
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Backpack,
+  Check,
+  Clock,
+  Compass,
+  Eye,
+  KeyRound,
+  Lightbulb,
+  LogOut,
+  Pause,
+  Play,
+  RotateCcw,
+  Star,
+  Target,
+  Zap,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Difficulty } from "./content";
+import { AcademyModal, Stars, StoryPanel } from "./shared";
+import { ArtImage } from "./art-image";
+import type { Illustration } from "./illustrations";
+import { vocabulary } from "./vocabulary";
+import {
+  isCorrectAnswer,
+  shuffled,
+  taskOptions,
+  type StageDefinition,
+  type StageTask,
+} from "./stages";
+import { scorePoints, starsForPercent, type TaskOutcome } from "./state";
+
+type Phase = "opening" | "play" | "closing" | "results";
+type Status = "idle" | "wrong" | "correct" | "revealed";
+type Confirm = "exit" | "restart" | "key" | null;
+
+export function formatTime(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+const label = (stage: StageDefinition, value: string) =>
+  stage.mechanic === "picture-pack"
+    ? (vocabulary.find((v) => v.id === value)?.word ?? value)
+    : value;
+
+export function StageEngine({
+  stage,
+  title,
+  place,
+  art,
+  difficulty,
+  levelLabel,
+  teacherMode,
+  powerUps,
+  firstCompletion,
+  bestScore,
+  container,
+  onStartAttempt,
+  onComplete,
+  onUsePower,
+  onDirty,
+  onExit,
+  onNext,
+  nextLabel,
+}: {
+  stage: StageDefinition;
+  title: string;
+  place: string;
+  art: Illustration;
+  difficulty: Difficulty;
+  levelLabel: string;
+  teacherMode: boolean;
+  powerUps: number;
+  firstCompletion: boolean;
+  bestScore: number;
+  container: HTMLElement | null;
+  onStartAttempt: () => void;
+  onComplete: (points: number, total: number, elapsed: number) => void;
+  onUsePower: () => void;
+  onDirty: (dirty: boolean) => void;
+  onExit: () => void;
+  onNext: () => void;
+  nextLabel: string;
+}) {
+  const tasks = stage.tasks[difficulty];
+  const par = stage.par[difficulty] * 1000;
+  const [phase, setPhase] = useState<Phase>("opening");
+  const [index, setIndex] = useState(0);
+  const [orders, setOrders] = useState<string[][]>([]);
+  const [status, setStatus] = useState<Status>("idle");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const [outcomes, setOutcomes] = useState<TaskOutcome[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [clue, setClue] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [timerOn, setTimerOn] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [wasFirst, setWasFirst] = useState(false);
+  const elapsedBefore = useRef(0);
+  const runningSince = useRef<number | null>(null);
+  const [, setTick] = useState(0);
+  const elapsed = () =>
+    elapsedBefore.current + (runningSince.current === null ? 0 : Date.now() - runningSince.current);
+  const [finalTime, setFinalTime] = useState(0);
+  const task: StageTask | undefined = tasks[index];
+  const dirty = phase === "play";
+  useEffect(() => {
+    onDirty(dirty);
+  }, [dirty, onDirty]);
+  useEffect(() => () => onDirty(false), [onDirty]);
+  useEffect(() => {
+    if (phase !== "play" || paused) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [phase, paused]);
+
+  const resetTask = () => {
+    setStatus("idle");
+    setChosen(null);
+    setTries(0);
+    setPicked(null);
+    setClue(false);
+  };
+  const begin = () => {
+    setOrders(tasks.map((t) => shuffled(taskOptions(t))));
+    setIndex(0);
+    setOutcomes([]);
+    resetTask();
+    setPaused(false);
+    elapsedBefore.current = 0;
+    runningSince.current = Date.now();
+    setWasFirst(firstCompletion);
+    onStartAttempt();
+    setPhase("play");
+  };
+  const pause = (value: boolean) => {
+    if (value && runningSince.current !== null) {
+      elapsedBefore.current += Date.now() - runningSince.current;
+      runningSince.current = null;
+    }
+    if (!value && runningSince.current === null) runningSince.current = Date.now();
+    setPaused(value);
+  };
+  const choose = (option: string) => {
+    if (!task || paused || status === "correct" || status === "revealed" || status === "wrong")
+      return;
+    setChosen(option);
+    setPicked(null);
+    if (isCorrectAnswer(task, option)) {
+      setStatus("correct");
+      setOutcomes((o) => [...o, tries === 0 ? "first" : "retry"]);
+    } else {
+      setStatus("wrong");
+      setTries((t) => t + 1);
+    }
+  };
+  const retry = () => {
+    setStatus("idle");
+    setChosen(null);
+  };
+  const reveal = () => {
+    if (!task) return;
+    setChosen(task.answer);
+    setStatus("revealed");
+    setOutcomes((o) => [...o, "revealed"]);
+  };
+  const next = () => {
+    if (index < tasks.length - 1) {
+      setIndex((i) => i + 1);
+      resetTask();
+      return;
+    }
+    pause(true);
+    const time = elapsedBefore.current;
+    setFinalTime(time);
+    onComplete(scorePoints(outcomes), tasks.length, time);
+    setPhase("closing");
+  };
+  const useClue = () => {
+    if (clue || powerUps < 1 || status !== "idle") return;
+    setClue(true);
+    onUsePower();
+  };
+  const restart = () => {
+    setConfirm(null);
+    begin();
+  };
+  const exit = () => {
+    setConfirm(null);
+    onExit();
+  };
+
+  const points = scorePoints(outcomes);
+  const percent = Math.round((points / tasks.length) * 1000) / 10;
+  const stars = starsForPercent(percent);
+  const options = orders[index] ?? (task ? taskOptions(task) : []);
+  const answered = status === "correct" || status === "revealed";
+  const timeLeft = par - elapsed();
+
+  if (phase === "opening")
+    return (
+      <StoryPanel
+        art={art}
+        eyebrow={`ISLAND 0${stage.id} · ${place.toUpperCase()} · ${stage.mechanicName.toUpperCase()}`}
+        title={title}
+        action="Start the stage"
+        onAction={begin}
+        onBack={onExit}
+      >
+        {stage.opening.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+        <div className="story-callout">
+          <Target size={22} />
+          <span>
+            {tasks.length} tasks · {levelLabel} · Suggested time {formatTime(par)}
+          </span>
+        </div>
+      </StoryPanel>
+    );
+  if (phase === "closing")
+    return (
+      <StoryPanel
+        art={art}
+        eyebrow={`ISLAND 0${stage.id} · STAGE COMPLETE`}
+        title="We did it together!"
+        action="See our results"
+        onAction={() => setPhase("results")}
+        onBack={onExit}
+      >
+        {stage.closing.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </StoryPanel>
+    );
+  if (phase === "results") {
+    const practice = [
+      ...new Set(tasks.filter((_, i) => outcomes[i] !== "first").map((t) => t.skill)),
+    ];
+    const underPar = finalTime <= par;
+    return (
+      <section className="se-results" aria-label="Stage results">
+        <div className="se-results-summary">
+          <span className="eyebrow">
+            ISLAND 0{stage.id} · {place.toUpperCase()} · RESULTS
+          </span>
+          <Stars count={stars} />
+          <h1>
+            {points} / {tasks.length} points
+          </h1>
+          <p className="se-percent">
+            {percent}% · {stars} {stars === 1 ? "star" : "stars"} · Time {formatTime(finalTime)}
+          </p>
+          <p className="se-best">
+            Best saved: {Math.max(bestScore, percent)}%. Replays never lower a best result.
+          </p>
+          <ul className="se-conditions" aria-label="Power-up conditions">
+            <li className={wasFirst ? "met" : ""}>
+              <Zap size={16} />
+              {wasFirst
+                ? "First completion: +1 power-up earned"
+                : "First-completion power-up already earned"}
+            </li>
+            <li className={percent >= 90 ? "met" : ""}>
+              <Star size={16} />
+              Score 90% or more {percent >= 90 ? "— achieved" : "— not yet"}
+            </li>
+            <li className={timerOn && underPar ? "met" : ""}>
+              <Clock size={16} />
+              {timerOn
+                ? `Finish within ${formatTime(par)} ${underPar ? "— time bonus met" : "— not this time"}`
+                : "Time bonus: class timer was off"}
+            </li>
+          </ul>
+          <div className="se-practice">
+            <strong>Areas to practise</strong>
+            <span>
+              {practice.length ? practice.join(" · ") : "Nothing — every task right first time!"}
+            </span>
+          </div>
+          <div className="result-actions">
+            <Button variant="outline" onClick={onExit}>
+              <Compass /> Back to map
+            </Button>
+            <Button variant="outline" onClick={begin}>
+              <RotateCcw /> Play again
+            </Button>
+            <Button variant="adventure" onClick={onNext}>
+              {nextLabel} <ArrowRight />
+            </Button>
+          </div>
+        </div>
+        <ol className="se-answer-list" aria-label="Correct answers">
+          {tasks.map((t, i) => (
+            <li key={i} className={`se-answer-${outcomes[i] ?? "revealed"}`}>
+              <span className="se-num">{i + 1}</span>
+              <span>
+                <small>{t.lead ?? t.sentence ?? t.prompt}</small>
+                <strong>{label(stage, t.answer)}</strong>
+              </span>
+              <em>{outcomes[i] === "first" ? "1" : outcomes[i] === "retry" ? "½" : "0"}</em>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
+  if (!task) return null;
+
+  const feedback =
+    status === "idle" ? (
+      clue ? (
+        <>
+          <Lightbulb size={20} /> Clue: {task.hint}
+        </>
+      ) : (
+        <>
+          <Lightbulb size={20} />
+          {stage.mechanic === "picture-pack"
+            ? "Drag a card into the backpack, or choose a card and then the backpack."
+            : "Choose the tile that repairs the bridge."}
+        </>
+      )
+    ) : status === "wrong" ? (
+      <>
+        <Lightbulb size={20} />
+        <span>
+          “{label(stage, chosen ?? "")}” isn’t the answer here. Clue: {task.hint}
+        </span>
+      </>
+    ) : status === "correct" ? (
+      <>
+        <Check size={22} />
+        <span>
+          {tries === 0 ? "Correct, first try! " : "Correct on the retry — half a point. "}
+          {task.explain}
+        </span>
+      </>
+    ) : (
+      <>
+        <Eye size={22} />
+        <span>
+          The answer is “{label(stage, task.answer)}”. {task.explain}
+        </span>
+      </>
+    );
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const id = e.dataTransfer.getData("text/plain");
+    if (id) choose(id);
+  };
+
+  return (
+    <section className={`se-play se-${stage.mechanic}`}>
+      <div className="se-toolbar">
+        <span className="eyebrow">
+          ISLAND 0{stage.id} · {stage.mechanicName.toUpperCase()} · TASK {index + 1} OF{" "}
+          {tasks.length}
+        </span>
+        <span className="activity-level">{levelLabel}</span>
+        <span className="se-score" aria-label="Current points">
+          {points} pts
+        </span>
+        <Button
+          variant={timerOn ? "adventure" : "outline"}
+          size="sm"
+          aria-pressed={timerOn}
+          onClick={() => setTimerOn((v) => !v)}
+          title="Optional class timer — never stops the stage"
+        >
+          <Clock />
+          {timerOn
+            ? timeLeft >= 0
+              ? `${formatTime(timeLeft)} left`
+              : `+${formatTime(-timeLeft)} over`
+            : "Class timer"}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => pause(true)}>
+          <Pause /> Pause
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setConfirm("restart")}>
+          <RotateCcw /> Restart stage
+        </Button>
+        {teacherMode && (
+          <Button variant="outline" size="sm" onClick={() => setConfirm("key")}>
+            <KeyRound /> Answer key
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={() => setConfirm("exit")}>
+          <LogOut /> Exit to map
+        </Button>
+      </div>
+      <div className="se-progress" aria-hidden="true">
+        {tasks.map((_, i) => (
+          <span
+            key={i}
+            className={i < index ? `done ${outcomes[i] ?? ""}` : i === index ? "now" : ""}
+          />
+        ))}
+      </div>
+      {stage.mechanic === "picture-pack" ? (
+        <div className="se-pack">
+          <div className="se-request">
+            <ArtImage art={art} className="se-request-art" decorative />
+            <div>
+              <small>Class request</small>
+              <h1>{task.prompt}</h1>
+            </div>
+          </div>
+          <div className="se-pack-row">
+            <div className="se-cards" role="group" aria-label="Picture cards">
+              {options.map((id) => {
+                const item = vocabulary.find((v) => v.id === id);
+                if (!item) return null;
+                const state =
+                  chosen === id ? (status === "wrong" ? "wrong" : answered ? "right" : "") : "";
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`se-card ${picked === id ? "picked" : ""} ${state}`}
+                    draggable={status === "idle"}
+                    aria-pressed={picked === id}
+                    disabled={status !== "idle"}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/plain", id);
+                      setPicked(id);
+                    }}
+                    onClick={() => setPicked(id)}
+                  >
+                    <ArtImage square decorative art={{ src: item.image, alt: item.alt }} />
+                    <span>{item.word}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className={`se-backpack ${dragOver ? "over" : ""} ${answered ? "packed" : ""}`}
+              aria-label={
+                picked
+                  ? `Place ${label(stage, picked)} in the backpack`
+                  : "Backpack — choose a card first"
+              }
+              disabled={status !== "idle"}
+              onClick={() => picked && choose(picked)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onDrop}
+            >
+              {answered && chosen ? (
+                <ArtImage
+                  square
+                  art={{
+                    src: vocabulary.find((v) => v.id === chosen)?.image ?? "",
+                    alt: label(stage, chosen),
+                  }}
+                />
+              ) : (
+                <Backpack size={64} />
+              )}
+              <span>
+                {answered
+                  ? "Packed!"
+                  : picked
+                    ? `Pack the ${label(stage, picked).toLowerCase()}`
+                    : "Backpack"}
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="se-bridge-area">
+          <small className="se-prompt">{task.prompt}</small>
+          {task.lead && <p className="se-lead">“{task.lead}”</p>}
+          <div className={`se-bridge ${answered ? "repaired" : ""}`}>
+            <p>
+              {(task.sentence ?? "___").split("___").map((part, i, all) => (
+                <span key={i}>
+                  {part}
+                  {i < all.length - 1 && (
+                    <span
+                      className={`se-gap ${status === "wrong" ? "wrong" : answered ? "right" : ""}`}
+                    >
+                      {chosen ?? "?"}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </p>
+          </div>
+          <div className="se-tiles" role="group" aria-label="Word tiles">
+            {options.map((o) => (
+              <Button
+                key={o}
+                variant="sky"
+                className={`se-tile ${chosen === o ? (status === "wrong" ? "answer-wrong" : "answer-correct") : ""}`}
+                disabled={status !== "idle"}
+                onClick={() => choose(o)}
+              >
+                {o}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="se-footer">
+        <div
+          className={`se-feedback ${status === "wrong" ? "feedback-wrong" : answered ? "feedback-correct" : ""}`}
+          aria-live="polite"
+        >
+          <p>{feedback}</p>
+          {stage.mechanic === "sentence-bridge" && status !== "idle" && task.rule && (
+            <small className="se-rule">Rule reminder: {task.rule}</small>
+          )}
+        </div>
+        <div className="se-actions">
+          {status === "idle" && (
+            <Button variant="outline" onClick={useClue} disabled={clue || powerUps < 1}>
+              <Zap /> {clue ? "Clue shown" : `Use a clue (${powerUps})`}
+            </Button>
+          )}
+          {status === "wrong" && (
+            <>
+              <Button variant="outline" onClick={reveal}>
+                <Eye /> Show answer
+              </Button>
+              <Button variant="adventure" onClick={retry}>
+                <RotateCcw /> Try again
+              </Button>
+            </>
+          )}
+          {answered && (
+            <Button variant="adventure" onClick={next}>
+              {index < tasks.length - 1 ? "Next task" : "Finish stage"} <ArrowRight />
+            </Button>
+          )}
+        </div>
+      </div>
+      {paused && (
+        <div className="se-paused" role="dialog" aria-modal="true" aria-label="Stage paused">
+          <Pause size={48} />
+          <h2>Paused</h2>
+          <p>Take your time. The timer is stopped.</p>
+          <Button variant="adventure" onClick={() => pause(false)}>
+            <Play /> Resume
+          </Button>
+        </div>
+      )}
+      <AcademyModal
+        title={
+          confirm === "key"
+            ? `Teacher answer key · ${levelLabel}`
+            : confirm === "restart"
+              ? "Restart this stage?"
+              : "Exit to the map?"
+        }
+        description={
+          confirm === "key"
+            ? "Visible only in Teacher Mode."
+            : "Points from this attempt will be lost. Best results already saved are kept."
+        }
+        open={confirm !== null}
+        onClose={() => setConfirm(null)}
+        container={container}
+      >
+        {confirm === "key" ? (
+          <ol className="se-key">
+            {tasks.map((t, i) => (
+              <li key={i}>
+                <span>{t.lead ?? t.sentence ?? t.prompt}</span>
+                <strong>{label(stage, t.answer)}</strong>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="se-confirm">
+            <Button variant="outline" onClick={() => setConfirm(null)}>
+              <ArrowLeft /> Keep playing
+            </Button>
+            <Button variant="adventure" onClick={confirm === "restart" ? restart : exit}>
+              {confirm === "restart" ? "Restart stage" : "Exit to map"}
+            </Button>
+          </div>
+        )}
+      </AcademyModal>
+    </section>
+  );
+}

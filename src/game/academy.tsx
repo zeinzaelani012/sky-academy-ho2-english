@@ -30,6 +30,7 @@ import {
   bossUnlocked,
   completeBoss,
   completeStage,
+  completeScoredStage,
   consumePower,
   grantPowers,
   isUnlocked,
@@ -46,12 +47,15 @@ import { Management } from "./management";
 import { ArtImage } from "./art-image";
 import { bossArt, bossMood, narrativeArt, stageArt } from "./illustrations";
 import { vocabulary, stageVocabulary } from "./vocabulary";
+import { engineStages } from "./stages";
+import { StageEngine } from "./stage-engine";
 
 type View =
   | "dashboard"
   | "map"
   | "prologue"
   | "story"
+  | "stage"
   | "activity"
   | "result"
   | "bossStory"
@@ -81,6 +85,7 @@ export function Academy() {
   const [hint, setHint] = useState(false);
   const [bossIndex, setBossIndex] = useState(0);
   const [earnedPower, setEarnedPower] = useState(false);
+  const [stageDirty, setStageDirty] = useState(false);
   useClassroomMusic(state.music, state.volume);
   useEffect(() => {
     if (!stageElement) return;
@@ -114,6 +119,7 @@ export function Academy() {
       map: "Chapter Map",
       prologue: "Prologue",
       story: "Island Story",
+      stage: "Island Stage",
       activity: "Island Activity",
       result: "Island Result",
       bossStory: "Observatory Story",
@@ -134,7 +140,10 @@ export function Academy() {
   const correct = selected !== null && selected === question?.answer;
   const completed = Object.keys(state.scores).length;
   const go = (next: View) => {
-    if ((view === "activity" || view === "bossBattle") && next !== view) {
+    if (
+      (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) &&
+      next !== view
+    ) {
       setPendingView(next);
       setModal("leave");
       return;
@@ -153,7 +162,7 @@ export function Academy() {
     setStageId(id);
     setMistakes(0);
     resetQuestion();
-    setView("story");
+    setView(engineStages[id] ? "stage" : "story");
   };
   const visitBoss = () => {
     if (!bossUnlocked(state)) {
@@ -166,7 +175,7 @@ export function Academy() {
     setView("bossStory");
   };
   const openPanel = (panel: ManagementPanel) => {
-    if (view === "activity" || view === "bossBattle") {
+    if (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) {
       setToast("Leave this activity before changing profiles or classroom data.");
       return;
     }
@@ -462,6 +471,31 @@ export function Academy() {
                 Temporary lesson · {difficulty?.name} {difficulty?.level}
               </span>
             </StoryPanel>
+          )}
+          {view === "stage" && lesson && engineStages[stageId] && (
+            <StageEngine
+              key={`${stageId}-${state.difficulty}`}
+              stage={engineStages[stageId]}
+              title={lesson.title}
+              place={lesson.place}
+              art={stageArt[stageId] ?? narrativeArt.prologue}
+              difficulty={state.difficulty}
+              levelLabel={`${difficulty?.name ?? ""} ${difficulty?.level ?? ""}`}
+              teacherMode={teacherMode}
+              powerUps={state.powerUps}
+              firstCompletion={!state.scores[stageId]}
+              bestScore={state.stages[stageId]?.bestScore ?? 0}
+              container={stageElement}
+              onStartAttempt={() => setState((s) => startAttempt(s, stageId))}
+              onComplete={(points, total, elapsed) =>
+                setState((s) => completeScoredStage(s, stageId, points, total, elapsed))
+              }
+              onUsePower={() => setState(consumePower)}
+              onDirty={setStageDirty}
+              onExit={() => setView("map")}
+              onNext={() => (stageId < 8 ? visitLesson(stageId + 1) : visitBoss())}
+              nextLabel={stageId < 8 ? "Next island" : "Visit observatory"}
+            />
           )}
           {view === "bossStory" && (
             <StoryPanel
@@ -856,7 +890,7 @@ export function Academy() {
                       key={d.id}
                       variant={state.difficulty === d.id ? "adventure" : "outline"}
                       aria-pressed={state.difficulty === d.id}
-                      disabled={view === "activity" || view === "bossBattle"}
+                      disabled={view === "activity" || view === "bossBattle" || view === "stage"}
                       onClick={() => setState((s) => ({ ...s, difficulty: d.id }))}
                     >
                       {d.name} {d.level}

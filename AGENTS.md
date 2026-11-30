@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep chapter lesson content in typed browser-safe data modules separate from the UI engine, so later chapters can reuse the classroom flow.
+- Implement classroom screens as equivalent views within the index route, so the fixed game stage and teacher controls persist through transitions.
+- Persist validated game settings and progress only through browser localStorage after hydration; this app is deliberately local-only.
+- Scale a 1440×810 stage from viewport dimensions and fullscreen-change events, so every desktop view retains stable control geometry without page scrolling.

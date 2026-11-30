@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { difficulties, lessons } from './content';
+import { bossUnlocked, completeStage, initialState, isUnlocked, readSavedState, totalStars } from './state';
+describe('Sky Academy classroom rules', () => {
+  it('makes Easy A1, Core A2, and Challenging B1 available by default', () => {
+    expect(difficulties.map(d => `${d.name} ${d.level}`)).toEqual(['Easy A1', 'Core A2', 'Challenging B1']);
+  });
+  it('has exactly eight learning islands with playable content at every difficulty', () => {
+    expect(lessons).toHaveLength(8);
+    for (const lesson of lessons) for (const difficulty of difficulties) {
+      const q = lesson.questions[difficulty.id];
+      expect(q.options[q.answer]).toBeTruthy();
+      expect(q.options).toHaveLength(3);
+    }
+  });
+  it('starts with only island one available and unlocks the next island after completion', () => {
+    expect(isUnlocked(1, initialState)).toBe(true);
+    expect(isUnlocked(2, initialState)).toBe(false);
+    expect(isUnlocked(2, completeStage(initialState, 1, 0))).toBe(true);
+  });
+  it('keeps the observatory locked until all eight islands are completed', () => {
+    let state = initialState;
+    for (let id = 1; id < 8; id++) state = completeStage(state, id, 0);
+    expect(bossUnlocked(state)).toBe(false);
+    expect(bossUnlocked(completeStage(state, 8, 0))).toBe(true);
+  });
+  it('awards three stars and one power-up on a first correct completion, without replay farming', () => {
+    const state = completeStage(initialState, 1, 0);
+    expect(totalStars(state)).toBe(3);
+    expect(state.powerUps).toBe(4);
+    const replay = completeStage(state, 1, 2);
+    expect(totalStars(replay)).toBe(3);
+    expect(replay.powerUps).toBe(4);
+  });
+  it('retains difficulty, volume, music, progress, and reflection on reload', () => {
+    const state = { ...completeStage(initialState, 1, 0), difficulty: 'challenging' as const, volume: 72, music: true, assessment: { 0: 'Confident' } };
+    expect(readSavedState(JSON.stringify(state))).toEqual(state);
+  });
+  it('handles broken browser saves without crashing', () => {
+    expect(readSavedState('{broken')).toEqual(initialState);
+    expect(readSavedState('{"volume":200,"scores":{"1":9}}').volume).toBe(100);
+    expect(readSavedState('{"scores":{"1":9}}').scores).toEqual({});
+  });
+});

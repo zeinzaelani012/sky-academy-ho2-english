@@ -25,7 +25,6 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import classmates from "@/assets/classmates.jpg";
 import { bossQuestions, difficulties, lessons } from "./content";
 import {
   bossUnlocked,
@@ -44,6 +43,9 @@ import { Assessment, LearningMenu } from "./learning";
 import { activeProfile, exportBackup } from "./profiles";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
+import { ArtImage } from "./art-image";
+import { bossArt, bossMood, narrativeArt, stageArt } from "./illustrations";
+import { vocabulary, stageVocabulary } from "./vocabulary";
 
 type View =
   | "dashboard"
@@ -413,6 +415,7 @@ export function Academy() {
           )}
           {view === "prologue" && (
             <StoryPanel
+              art={narrativeArt.prologue}
               eyebrow="PROLOGUE · A NEW SCHOOL DAY"
               title="Welcome to the sky."
               action="Let’s explore"
@@ -423,8 +426,9 @@ export function Academy() {
               onBack={() => setView("map")}
             >
               <p>
-                High above the clouds, a new school day is beginning. At Sky Academy, every
-                classroom is a place to discover something new.
+                High above the clouds, the academy’s class timetable has broken into glowing pieces
+                from its brass projector. The teacher and classmates need your team’s help to put
+                the school day back in order.
               </p>
               <p>
                 Meet Amina, Leo, Mei, and Yusuf. Together, you’ll explore eight learning islands,
@@ -439,6 +443,7 @@ export function Academy() {
           )}
           {view === "story" && lesson && (
             <StoryPanel
+              art={stageArt[stageId] ?? narrativeArt.prologue}
               eyebrow={`ISLAND 0${stageId} · ${lesson.place.toUpperCase()}`}
               title={lesson.title}
               action="Start activity"
@@ -460,15 +465,16 @@ export function Academy() {
           )}
           {view === "bossStory" && (
             <StoryPanel
-              eyebrow="CHAPTER BOSS · CLOCKWORK OBSERVATORY"
+              art={narrativeArt.approach}
+              eyebrow="CHAPTER BOSS · MUDDLE OBSERVATORY"
               title="A final team challenge."
               action="Enter the observatory"
               onAction={() => startActivity(true)}
               onBack={() => setView("map")}
             >
               <p>
-                The observatory’s great telescope is almost ready! Three clockwork gears need your
-                class’s help before the academy celebration can begin.
+                The Muddle Master has scrambled the final timetable! This friendly clockwork owl
+                needs your class’s help to sort the pieces outside Muddle Observatory.
               </p>
               <p>
                 Bring together what you’ve learned about introductions, subjects, and timetables.
@@ -512,6 +518,19 @@ export function Academy() {
                 </div>
                 <span className="sample-label">Temporary lesson · Choose one answer together</span>
                 <h1>{question.prompt}</h1>
+                {view === "activity" && (
+                  <div className="question-vocabulary-strip">
+                    {(stageVocabulary[stageId] ?? []).map((id) => {
+                      const item = vocabulary.find((v) => v.id === id);
+                      return item ? (
+                        <span key={id}>
+                          <ArtImage square art={{ src: item.image, alt: item.alt }} />
+                          <strong>{item.word}</strong>
+                        </span>
+                      ) : null;
+                    })}
+                  </div>
+                )}
                 <div className="answer-options">
                   {question.options.map((option, i) => (
                     <Button
@@ -579,12 +598,27 @@ export function Academy() {
                 </div>
               </div>
               <div className="activity-art">
-                <img
-                  src={classmates}
-                  width={1536}
-                  height={1024}
-                  alt="The academy classmates, ready to learn as a team"
+                <ArtImage
+                  art={
+                    view === "bossBattle"
+                      ? bossArt[bossMood(bossIndex)]
+                      : (stageArt[stageId] ?? narrativeArt.prologue)
+                  }
+                  eager
                 />
+                {view === "bossBattle" && (
+                  <div className="boss-state-label">
+                    <strong>The Muddle Master</strong>
+                    <span>
+                      {bossMood(bossIndex) === "full"
+                        ? "Full health · Feeling confident"
+                        : bossMood(bossIndex) === "rage"
+                          ? "Rage · Comically flustered"
+                          : "Low health · Almost sorted"}
+                    </span>
+                    <progress max={3} value={3 - bossIndex} />
+                  </div>
+                )}
                 <div className="activity-art-caption">
                   <Sparkles size={24} />
                   <h2>{view === "bossBattle" ? "Better together." : "Every idea matters."}</h2>
@@ -670,6 +704,7 @@ export function Academy() {
           )}
           {view === "epilogue" && (
             <StoryPanel
+              art={narrativeArt.epilogue}
               eyebrow="EPILOGUE · THE SKY IS ONLY THE BEGINNING"
               title="Look how far we’ve come."
               action="Our can-do reflection"
@@ -677,8 +712,8 @@ export function Academy() {
               onBack={() => setView("map")}
             >
               <p>
-                The classmates gather at the observatory. The clockwork telescope turns smoothly,
-                and the academy is ready for its celebration.
+                The academy is restored! The classmates share a halal picnic of fruit, vegetable
+                sandwiches, and juice at sunset, and proudly present their balanced class schedule.
               </p>
               <p>
                 “We all brought something different,” says Mei. “And we learned so much together!”
@@ -698,6 +733,8 @@ export function Academy() {
               studentName={student.name}
               studentAvatar={student.avatar}
               onManage={() => openPanel("profiles")}
+              onVoice={(voiceURI) => setState((s) => ({ ...s, voiceURI }))}
+              onSpeechVolume={(speechVolume) => setState((s) => ({ ...s, speechVolume }))}
               tab={tab}
               setTab={setTab}
               onBack={() => setView("dashboard")}

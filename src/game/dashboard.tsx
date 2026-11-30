@@ -22,7 +22,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import mapImage from "@/assets/academy-map.jpg";
+import { chapterMap } from "./illustrations";
+import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { activeProfile, type AppState, type AvatarId } from "./profiles";
@@ -195,12 +196,7 @@ export function TeacherDashboard({
       </aside>
       <div className="dashboard-center">
         <div className="dashboard-map-banner">
-          <img
-            src={mapImage}
-            width={1920}
-            height={1088}
-            alt="Sky Academy’s floating learning islands"
-          />
+          <ArtImage art={chapterMap} eager decorative />
           <div>
             <span className="chapter-pill">CHAPTER 01</span>
             <h2>My Classes</h2>
@@ -275,7 +271,7 @@ export function TeacherDashboard({
             <Telescope size={27} />
           </span>
           <span>
-            <strong>Clockwork Observatory</strong>
+            <strong>Muddle Observatory</strong>
             <small>
               {state.bossComplete
                 ? `Complete · Best ${state.bossRecord.bestScore}% · ${Math.round((state.bossRecord.bestTime ?? 0) / 1000)}s`

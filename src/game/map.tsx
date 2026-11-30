@@ -18,7 +18,8 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import mapImage from "@/assets/academy-map.jpg";
+import { chapterMap } from "./illustrations";
+import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
@@ -152,13 +153,7 @@ export function ClassroomMap({
         className={`map-scene ${dashboard ? "dashboard-scene" : ""}`}
         aria-label="Floating academy chapter map"
       >
-        <img
-          className="academy-map-art"
-          src={mapImage}
-          width={1920}
-          height={1088}
-          alt="Eight colorful floating learning islands and a distant clockwork observatory in a sunny turquoise sky"
-        />
+        <ArtImage art={chapterMap} eager className="academy-map-art" />
         <div className="map-heading">
           <span className="chapter-pill">
             <span /> CHAPTER 01
@@ -197,7 +192,7 @@ export function ClassroomMap({
                 </Button>
                 {!dashboard && (
                   <span className="island-label">
-                    {lesson.title}
+                    {lesson.place}
                     {state.scores[lesson.id] && <Stars count={state.scores[lesson.id] ?? 0} />}
                   </span>
                 )}
@@ -210,13 +205,13 @@ export function ClassroomMap({
             <Button
               variant="sky"
               className="island-node"
-              aria-label="Clockwork Observatory"
+              aria-label="Muddle Observatory"
               title="Complete all eight islands to unlock the boss"
               onClick={onBoss}
             >
               {state.bossComplete ? <Check /> : <Telescope />}
             </Button>
-            {!dashboard && <span className="island-label">Clockwork Observatory</span>}
+            {!dashboard && <span className="island-label">Muddle Observatory</span>}
           </div>
         </div>
         {dashboard ? (

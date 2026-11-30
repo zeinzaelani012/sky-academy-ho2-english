@@ -38,3 +38,6 @@ use the editor.
 - Keep Teacher Mode session-only and persist reversible unlock flags per profile/difficulty; FNV-1a PIN hashes are a local convenience mechanism, not authentication.
 - Record attempts on activity entry and best score/time on completion, preserving replay rewards and separating teacher grants from earned power-ups.
 - Scale a 1440×810 stage from viewport dimensions and fullscreen-change events, so every desktop view retains stable control geometry without page scrolling.
+
+- Keep narrative art, vocabulary, and guide content in browser-safe typed catalogues and use a shared image wrapper with alt text and load-failure icons, so every classroom view stays accessible and assets are reusable.
+- Use browser SpeechSynthesis only for pronunciation and keep selected voice and volume in validated global classroom settings, so backups remain compatible and speech never records students.

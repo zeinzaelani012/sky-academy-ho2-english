@@ -33,6 +33,8 @@ export interface GameState extends Progress {
   difficulty: Difficulty;
   music: boolean;
   volume: number;
+  voiceURI: string;
+  speechVolume: number;
 }
 export function freshProgress(): Progress {
   return {
@@ -56,6 +58,8 @@ export const initialState: GameState = {
   difficulty: "core",
   music: false,
   volume: 35,
+  voiceURI: "",
+  speechVolume: 80,
 };
 export function totalStars(state: Progress): number {
   return Object.values(state.scores).reduce((sum, n) => sum + n, 0);

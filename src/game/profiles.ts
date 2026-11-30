@@ -18,7 +18,13 @@ export interface StudentProfile {
 }
 export interface AppState {
   schemaVersion: 2;
-  settings: { difficulty: Difficulty; music: boolean; volume: number };
+  settings: {
+    difficulty: Difficulty;
+    music: boolean;
+    volume: number;
+    voiceURI: string;
+    speechVolume: number;
+  };
   teacher: { pinHash: string };
   activeProfileId: string;
   profiles: StudentProfile[];
@@ -46,7 +52,7 @@ export function newProfile(id: string, name: string, avatar: AvatarId = "team"):
 export function freshApp(): AppState {
   return {
     schemaVersion: 2,
-    settings: { difficulty: "core", music: false, volume: 35 },
+    settings: { difficulty: "core", music: false, volume: 35, voiceURI: "", speechVolume: 80 },
     teacher: { ...defaultTeacher },
     activeProfileId: "profile-1",
     profiles: [newProfile("profile-1", "Class Team")],
@@ -68,10 +74,10 @@ export function updateGame(
 ): AppState {
   const oldDifficulty = app.settings.difficulty;
   const next = typeof update === "function" ? update(projectState(app)) : update;
-  const { difficulty, music, volume, ...progress } = next;
+  const { difficulty, music, volume, voiceURI, speechVolume, ...progress } = next;
   return {
     ...app,
-    settings: { difficulty, music, volume },
+    settings: { difficulty, music, volume, voiceURI, speechVolume },
     profiles: app.profiles.map((p) =>
       p.id === app.activeProfileId
         ? { ...p, progress: { ...p.progress, [oldDifficulty]: progress } }
@@ -199,6 +205,8 @@ const appSchema = z
         difficulty: z.enum(["easy", "core", "challenging"]).default("core"),
         music: z.boolean().default(false),
         volume: z.number().min(0).max(100).default(35),
+        voiceURI: z.string().max(500).default(""),
+        speechVolume: z.number().min(0).max(100).default(80),
       })
       .prefault({}),
     teacher: z
@@ -257,8 +265,13 @@ export function readApp(raw: string | null): AppState {
   if (value && typeof value === "object" && "schemaVersion" in value) return parseBackup(raw);
   const legacy = readSavedState(raw);
   const app = freshApp();
-  app.settings = { difficulty: legacy.difficulty, music: legacy.music, volume: legacy.volume };
-  const { difficulty, music, volume, ...progress } = legacy;
+  app.settings = {
+    ...app.settings,
+    difficulty: legacy.difficulty,
+    music: legacy.music,
+    volume: legacy.volume,
+  };
+  const { difficulty, music, volume, voiceURI, speechVolume, ...progress } = legacy;
   const profile = app.profiles[0];
   if (profile) profile.progress[difficulty] = progress;
   return app;

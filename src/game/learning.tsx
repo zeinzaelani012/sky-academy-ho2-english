@@ -17,6 +17,7 @@ import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { Stars, StatusMark } from "./shared";
 import { ProfileAvatar } from "./dashboard";
 import type { AvatarId } from "./profiles";
+import { VocabularyPanel, LanguageGuidePanel } from "./learning-content";
 const tabs = ["Vocabulary", "Language Guide", "Achievements", "Students", "Chapter Progress"];
 export function LearningMenu({
   state,
@@ -31,6 +32,8 @@ export function LearningMenu({
   onAssessment,
   onPrologue,
   onEpilogue,
+  onVoice,
+  onSpeechVolume,
 }: {
   state: GameState;
   studentName: string;
@@ -44,6 +47,8 @@ export function LearningMenu({
   onAssessment: () => void;
   onPrologue: () => void;
   onEpilogue: () => void;
+  onVoice: (voice: string) => void;
+  onSpeechVolume: (volume: number) => void;
 }) {
   const complete = Object.keys(state.scores).length;
   const achievements = [
@@ -67,7 +72,7 @@ export function LearningMenu({
     },
     {
       name: "Academy Champion",
-      detail: "Complete the Clockwork Observatory",
+      detail: "Complete the Muddle Observatory",
       earned: state.bossComplete,
       icon: Trophy,
     },
@@ -99,68 +104,10 @@ export function LearningMenu({
       </div>
       <div className="learning-panel" role="tabpanel" aria-label={tab}>
         {tab === "Vocabulary" && (
-          <>
-            <div className="panel-heading">
-              <h2>Words for your adventure</h2>
-              <span className="sample-label">Temporary lesson vocabulary</span>
-            </div>
-            <div className="vocabulary-grid">
-              {lessons.map((l) => (
-                <article key={l.id} className="vocabulary-card">
-                  <span className="word-number">0{l.id}</span>
-                  <div>
-                    <h3>{l.word}</h3>
-                    <p>{l.meaning}</p>
-                    <span className="word-source">{l.place}</span>
-                  </div>
-                  <BookOpen />
-                </article>
-              ))}
-            </div>
-          </>
+          <VocabularyPanel state={state} onVoice={onVoice} onSpeechVolume={onSpeechVolume} />
         )}
         {tab === "Language Guide" && (
-          <>
-            <div className="panel-heading">
-              <h2>Let’s talk about our classes</h2>
-              <span className="chapter-pill">
-                {difficulties.find((d) => d.id === state.difficulty)?.level} · Sample guide
-              </span>
-            </div>
-            <div className="guide-grid">
-              {[
-                {
-                  title: "Meet a classmate",
-                  example: "“Hello! My name is Amina.”",
-                  note: "My name + is + your name.",
-                },
-                {
-                  title: "Share a preference",
-                  example:
-                    state.difficulty === "challenging"
-                      ? "“I enjoy science because I like discovering new things.”"
-                      : "“My favorite subject is English.”",
-                  note: "Use “because” to give a reason.",
-                },
-                {
-                  title: "Ask politely",
-                  example: "“Could I borrow your pencil, please?”",
-                  note: "“Please” and “thank you” show kindness.",
-                },
-                {
-                  title: "Talk about time",
-                  example: "“English starts at nine o’clock.”",
-                  note: "Use “at” with a time.",
-                },
-              ].map((g) => (
-                <article className="guide-card" key={g.title}>
-                  <h3>{g.title}</h3>
-                  <blockquote>{g.example}</blockquote>
-                  <p>{g.note}</p>
-                </article>
-              ))}
-            </div>
-          </>
+          <LanguageGuidePanel state={state} onVoice={onVoice} onSpeechVolume={onSpeechVolume} />
         )}
         {tab === "Achievements" && (
           <>
@@ -191,7 +138,7 @@ export function LearningMenu({
               ))}
             </div>
             {complete === 0 && (
-              <p className="empty-note">Your first milestone is waiting on Welcome Island.</p>
+              <p className="empty-note">Your first milestone is waiting on Supply Beach.</p>
             )}
           </>
         )}
@@ -276,7 +223,7 @@ export function LearningMenu({
               ))}
               <div className="progress-row">
                 <Trophy size={20} />
-                <strong>Clockwork Observatory</strong>
+                <strong>Muddle Observatory</strong>
                 <span>Chapter boss</span>
                 <Button
                   variant="outline"

@@ -138,7 +138,7 @@ describe("Quick PIN and recovery", () => {
     );
     const changed = {
       ...app,
-      settings: { difficulty: "easy" as const, music: true, volume: 99 },
+      settings: { ...app.settings, difficulty: "easy" as const, music: true, volume: 99 },
       teacher: { pinHash: hashPin("9999") },
     };
     const recovered = recoverSettings(changed);

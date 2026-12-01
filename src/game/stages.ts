@@ -1,4 +1,5 @@
 import type { Difficulty } from "./content";
+import { readingLibrary, scheduleGardens } from "./stages-reading-schedule";
 
 /** One auto-graded task. For picture tasks, `answer` and `distractors` are vocabulary ids. */
 export interface StageTask {
@@ -13,8 +14,35 @@ export interface StageTask {
   explain: string;
   skill: string;
   rule?: string;
+  /** Evidence Explorer: "evidence" = pick sentences + answer; "note" = type into a class note. */
+  kind?: "evidence" | "note";
+  /** Evidence Explorer: indices of the letter sentences that support the answer. */
+  evidence?: number[];
+  /** Extra explicitly accepted spellings for typed answers. */
+  accepted?: string[];
 }
-export type StageMechanic = "picture-pack" | "sentence-bridge";
+export type StageMechanic =
+  "picture-pack" | "sentence-bridge" | "evidence-explorer" | "timetable-trails";
+export interface StageLetter {
+  title: string;
+  sentences: string[];
+}
+/** Timetable rule used to prove each path has exactly one solution. */
+export type TrailRule =
+  ["at", string, number] | ["next", string, string] | ["before", string, string];
+export interface TrailPath {
+  id: "A" | "B";
+  title: string;
+  clues: string[];
+  /** Fixed headers above each open position (e.g. class names for supply matching). */
+  slotLabels?: string[];
+  /** Correct chip for each of the five positions. */
+  answers: string[];
+  slotHints: string[];
+  rules: TrailRule[];
+  marker?: { afterSlot: number; label: string };
+  reminder?: string;
+}
 export interface StageDefinition {
   id: number;
   mechanic: StageMechanic;
@@ -25,6 +53,8 @@ export interface StageDefinition {
   /** Suggested par time per difficulty, in seconds. */
   par: Record<Difficulty, number>;
   tasks: Record<Difficulty, StageTask[]>;
+  letters?: Record<Difficulty, StageLetter>;
+  paths?: Record<Difficulty, [TrailPath, TrailPath]>;
 }
 export const parTimes: Record<Difficulty, number> = { easy: 360, core: 480, challenging: 600 };
 
@@ -684,7 +714,12 @@ const wordWoods: StageDefinition = {
   },
 };
 
-export const engineStages: Record<number, StageDefinition> = { 1: supplyBeach, 2: wordWoods };
+export const engineStages: Record<number, StageDefinition> = {
+  1: supplyBeach,
+  2: wordWoods,
+  3: readingLibrary,
+  4: scheduleGardens,
+};
 
 /** Treat straight and curly apostrophes (and spacing) as the same answer. */
 export function normalizeAnswer(text: string): string {
@@ -695,7 +730,8 @@ export function normalizeAnswer(text: string): string {
     .toLowerCase();
 }
 export function isCorrectAnswer(task: StageTask, choice: string): boolean {
-  return normalizeAnswer(choice) === normalizeAnswer(task.answer);
+  const c = normalizeAnswer(choice);
+  return [task.answer, ...(task.accepted ?? [])].some((a) => normalizeAnswer(a) === c);
 }
 export function taskOptions(task: StageTask): string[] {
   return [task.answer, ...task.distractors];
@@ -710,4 +746,20 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
     copy[j] = a;
   }
   return copy;
+}
+
+/** True when the selected sentence indices exactly match the task's evidence. */
+export function isCorrectEvidence(task: StageTask, selected: readonly number[]): boolean {
+  const want = task.evidence ?? [];
+  return selected.length === want.length && want.every((i) => selected.includes(i));
+}
+/** True when an ordering satisfies every rule of a timetable path. */
+export function satisfiesTrail(order: readonly string[], rules: readonly TrailRule[]): boolean {
+  return rules.every((r) => {
+    if (r[0] === "at") return order[r[2]] === r[1];
+    const a = order.indexOf(r[1]);
+    const b = order.indexOf(r[2]);
+    if (a < 0 || b < 0) return false;
+    return r[0] === "next" ? b === a + 1 : a < b;
+  });
 }

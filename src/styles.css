@@ -3333,3 +3333,301 @@
 .se-card.wrong:disabled {
   opacity: 1;
 }
+
+/* Stage 3 — Evidence Explorer */
+.se-evidence {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.se-letter {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+.se-letter h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+.se-letter p {
+  font-size: 19px;
+  line-height: 1.75;
+}
+.se-sentence {
+  display: inline;
+  text-align: left;
+  padding: 2px 4px;
+  margin-right: 2px;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.se-sentence:not(:disabled):hover {
+  background: var(--accent);
+}
+.se-sentence:disabled {
+  cursor: default;
+}
+.se-sentence:focus-visible {
+  outline: 3px solid var(--sky-deep);
+}
+.se-sentence.selected {
+  border-color: var(--sky-deep);
+  background: var(--secondary);
+}
+.se-sentence.evidence {
+  background: var(--reward-soft);
+  border-color: var(--reward);
+}
+.se-scanner {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.se-scanner h1 {
+  font-size: 26px;
+}
+.se-step {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--muted-foreground);
+}
+.se-choices {
+  display: grid;
+  gap: 8px;
+}
+.se-choices .se-tile {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 17px;
+  min-height: 48px;
+}
+.se-tile.picked {
+  border-color: var(--sky-deep);
+  background: var(--secondary);
+}
+.se-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 800;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px;
+}
+.se-note-input {
+  min-width: 220px;
+  flex: 0 1 260px;
+  font-size: 22px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 3px dashed var(--sky-deep);
+  background: var(--background);
+  color: var(--foreground);
+}
+.se-note-input.right {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--success-soft);
+}
+.se-note-input.wrong {
+  border-style: solid;
+  border-color: var(--destructive);
+  background: var(--danger-soft);
+}
+.se-bank {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.se-bank small {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+  margin-right: 4px;
+}
+.se-bank-word {
+  font-size: 17px;
+  font-weight: 750;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+/* Stage 4 — Timetable Trails */
+.tt-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tt-tabs {
+  display: flex;
+  gap: 8px;
+}
+.tt-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-weight: 800;
+  color: var(--foreground);
+}
+.tt-tab.active {
+  background: var(--sky);
+  color: var(--primary-foreground);
+}
+.tt-tab.done svg:last-child {
+  color: var(--primary);
+}
+.tt-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 22px;
+}
+.tt-clues {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  overflow-y: auto;
+}
+.tt-clues ul {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+  list-style: disc;
+  padding-left: 18px;
+  font-size: 17px;
+  font-weight: 650;
+}
+.tt-path-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+.tt-path {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--success-soft);
+  border-bottom: 8px solid var(--border);
+}
+.tt-slot-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+.tt-slot-label {
+  font-weight: 800;
+  font-size: 16px;
+}
+.tt-slot {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 50% / 40%;
+  border: 3px dashed var(--sky-deep);
+  background: var(--card);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--muted-foreground);
+  padding: 6px;
+}
+.tt-slot small {
+  font-size: 12px;
+}
+.tt-slot.filled {
+  border-style: solid;
+  color: var(--foreground);
+}
+.tt-slot.locked {
+  border: 3px solid var(--primary);
+  color: var(--primary);
+}
+.tt-slot.revealed {
+  border: 3px solid var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+.tt-slot.over {
+  background: var(--secondary);
+}
+.tt-slot:focus-visible,
+.tt-chip:focus-visible,
+.tt-tab:focus-visible {
+  outline: 3px solid var(--sky-deep);
+  outline-offset: 2px;
+}
+.tt-marker {
+  flex: 0 0 110px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 10px;
+  background: var(--accent);
+  padding: 6px;
+}
+.tt-tray {
+  min-height: 80px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+}
+.tt-chip {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--card);
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--foreground);
+  cursor: grab;
+}
+.tt-chip.picked {
+  border-color: var(--sky-deep);
+  background: var(--secondary);
+}
+.tt-empty {
+  font-weight: 750;
+  color: var(--muted-foreground);
+}

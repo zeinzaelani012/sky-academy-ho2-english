@@ -43,3 +43,5 @@ use the editor.
 - Use browser SpeechSynthesis only for pronunciation and keep selected voice and volume in validated global classroom settings, so backups remain compatible and speech never records students.
 - Fully authored stages live in `src/game/stages.ts` and run through the shared `StageEngine` (view "stage"); un-migrated islands keep the legacy single-question flow until their data is written, so stages can be replaced one at a time.
 - Stage scoring (1 / 0.5 / 0 per task, stars at 70% and 90%) lives in pure helpers in `state.ts` so it is unit-tested and best results only ever increase.
+- New stage mechanics plug into `StageEngine` by `mechanic`; batch-checked mechanics (Timetable Trails) own their play state in a sub-component and hand ordered outcomes back, so results/scoring stay shared.
+- Typed answers are graded only against `answer` + explicit `accepted` variants via `normalizeAnswer` (no fuzzy/AI grading); timetable rules are encoded as data so tests prove each path has one solution.

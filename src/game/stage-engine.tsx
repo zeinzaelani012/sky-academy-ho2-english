@@ -23,8 +23,10 @@ import { AcademyModal, Stars, StoryPanel } from "./shared";
 import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
 import { vocabulary } from "./vocabulary";
+import { TimetablePlay } from "./timetable-trails";
 import {
   isCorrectAnswer,
+  isCorrectEvidence,
   shuffled,
   taskOptions,
   type StageDefinition,
@@ -100,6 +102,14 @@ export function StageEngine({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [dragOver, setDragOver] = useState(false);
   const [wasFirst, setWasFirst] = useState(false);
+  const [evidence, setEvidence] = useState<number[]>([]);
+  const [note, setNote] = useState("");
+  const [wrongMsg, setWrongMsg] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [trailScore, setTrailScore] = useState<TaskOutcome[]>([]);
+  const isEvidence = stage.mechanic === "evidence-explorer";
+  const isTrail = stage.mechanic === "timetable-trails";
+  const letter = stage.letters?.[difficulty];
   const elapsedBefore = useRef(0);
   const runningSince = useRef<number | null>(null);
   const [, setTick] = useState(0);
@@ -124,11 +134,16 @@ export function StageEngine({
     setTries(0);
     setPicked(null);
     setClue(false);
+    setEvidence([]);
+    setNote("");
+    setWrongMsg("");
   };
   const begin = () => {
     setOrders(tasks.map((t) => shuffled(taskOptions(t))));
     setIndex(0);
     setOutcomes([]);
+    setTrailScore([]);
+    setAttempt((a) => a + 1);
     resetTask();
     setPaused(false);
     elapsedBefore.current = 0;
@@ -158,13 +173,45 @@ export function StageEngine({
       setTries((t) => t + 1);
     }
   };
+  /** Evidence Explorer: grade the selected evidence + answer, or the typed note. */
+  const check = () => {
+    if (!task || paused || status !== "idle") return;
+    let ok: boolean;
+    let msg = "";
+    if (task.kind === "note") {
+      ok = isCorrectAnswer(task, note);
+      setChosen(note.trim());
+      if (!ok) msg = `“${note.trim()}” doesn’t fit this note.`;
+    } else {
+      const ev = isCorrectEvidence(task, evidence);
+      const ans = chosen !== null && isCorrectAnswer(task, chosen);
+      ok = ev && ans;
+      if (!ok)
+        msg =
+          !ev && !ans
+            ? "Check both your evidence and your answer."
+            : !ev
+              ? "Your answer is right, but the evidence doesn’t prove it yet — check which sentence(s) you chose."
+              : "Your evidence is right, but the answer doesn’t match it.";
+    }
+    if (ok) {
+      setStatus("correct");
+      setOutcomes((o) => [...o, tries === 0 ? "first" : "retry"]);
+    } else {
+      setWrongMsg(msg);
+      setStatus("wrong");
+      setTries((t) => t + 1);
+    }
+  };
   const retry = () => {
     setStatus("idle");
-    setChosen(null);
+    if (!isEvidence) setChosen(null);
   };
   const reveal = () => {
     if (!task) return;
     setChosen(task.answer);
+    if (task.evidence) setEvidence(task.evidence);
+    if (task.kind === "note") setNote(task.answer);
     setStatus("revealed");
     setOutcomes((o) => [...o, "revealed"]);
   };
@@ -174,10 +221,14 @@ export function StageEngine({
       resetTask();
       return;
     }
+    finish(outcomes);
+  };
+  const finish = (list: TaskOutcome[]) => {
     pause(true);
     const time = elapsedBefore.current;
     setFinalTime(time);
-    onComplete(scorePoints(outcomes), tasks.length, time);
+    setOutcomes(list);
+    onComplete(scorePoints(list), tasks.length, time);
     setPhase("closing");
   };
   const useClue = () => {
@@ -194,7 +245,7 @@ export function StageEngine({
     onExit();
   };
 
-  const points = scorePoints(outcomes);
+  const points = scorePoints(isTrail && phase === "play" ? trailScore : outcomes);
   const percent = Math.round((points / tasks.length) * 1000) / 10;
   const stars = starsForPercent(percent);
   const options = orders[index] ?? (task ? taskOptions(task) : []);
@@ -322,14 +373,19 @@ export function StageEngine({
           <Lightbulb size={20} />
           {stage.mechanic === "picture-pack"
             ? "Drag a card into the backpack, or choose a card and then the backpack."
-            : "Choose the tile that repairs the bridge."}
+            : task.kind === "evidence"
+              ? "Select the supporting sentence(s) in the letter, choose an answer, then press Check."
+              : task.kind === "note"
+                ? "Type the missing word, or pick one from the word bank, then press Check."
+                : "Choose the tile that repairs the bridge."}
         </>
       )
     ) : status === "wrong" ? (
       <>
         <Lightbulb size={20} />
         <span>
-          “{label(stage, chosen ?? "")}” isn’t the answer here. Clue: {task.hint}
+          {isEvidence ? wrongMsg : `“${label(stage, chosen ?? "")}” isn’t the answer here.`} Clue:{" "}
+          {task.hint}
         </span>
       </>
     ) : status === "correct" ? (
@@ -360,8 +416,10 @@ export function StageEngine({
     <section className={`se-play se-${stage.mechanic}`}>
       <div className="se-toolbar">
         <span className="eyebrow">
-          ISLAND 0{stage.id} · {stage.mechanicName.toUpperCase()} · TASK {index + 1} OF{" "}
-          {tasks.length}
+          ISLAND 0{stage.id} · {stage.mechanicName.toUpperCase()} ·{" "}
+          {isTrail
+            ? `${trailScore.length} OF ${tasks.length} PLACED`
+            : `TASK ${index + 1} OF ${tasks.length}`}
         </span>
         <span className="activity-level">{levelLabel}</span>
         <span className="se-score" aria-label="Current points">
@@ -397,14 +455,114 @@ export function StageEngine({
         </Button>
       </div>
       <div className="se-progress" aria-hidden="true">
-        {tasks.map((_, i) => (
+        {(isTrail ? [] : tasks).map((_, i) => (
           <span
             key={i}
             className={i < index ? `done ${outcomes[i] ?? ""}` : i === index ? "now" : ""}
           />
         ))}
       </div>
-      {stage.mechanic === "picture-pack" ? (
+      {isTrail && stage.paths ? (
+        <TimetablePlay
+          key={attempt}
+          paths={stage.paths[difficulty]}
+          paused={paused}
+          container={container}
+          onScore={setTrailScore}
+          onDone={finish}
+        />
+      ) : isEvidence && letter ? (
+        <div className="se-evidence">
+          <article className="se-letter" aria-label={`Letter: ${letter.title}`}>
+            <h2>{letter.title}</h2>
+            <p>
+              {letter.sentences.map((sentence, i) => {
+                const show = (clue || answered) && task.evidence?.includes(i);
+                const sel = evidence.includes(i);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`se-sentence ${sel ? "selected" : ""} ${show ? "evidence" : ""}`}
+                    aria-pressed={sel}
+                    disabled={task.kind !== "evidence" || status !== "idle"}
+                    onClick={() =>
+                      setEvidence((e) => (e.includes(i) ? e.filter((x) => x !== i) : [...e, i]))
+                    }
+                  >
+                    {sentence}
+                  </button>
+                );
+              })}
+            </p>
+          </article>
+          <div className="se-scanner">
+            <small className="se-prompt">
+              {task.kind === "evidence"
+                ? `Evidence scanner · Question ${index + 1}`
+                : "Class welcome note"}
+            </small>
+            {task.kind === "evidence" ? (
+              <>
+                <h1>{task.prompt}</h1>
+                <p className="se-step">
+                  1. Select the supporting sentence(s) in the letter ·{" "}
+                  <strong>{evidence.length} selected</strong>
+                </p>
+                <p className="se-step">2. Choose the answer</p>
+                <div className="se-choices" role="group" aria-label="Answer choices">
+                  {options.map((o) => (
+                    <Button
+                      key={o}
+                      variant="sky"
+                      aria-pressed={chosen === o}
+                      className={`se-tile ${chosen === o ? (status === "wrong" ? "answer-wrong" : answered ? "answer-correct" : "picked") : ""}`}
+                      disabled={status !== "idle"}
+                      onClick={() => setChosen(o)}
+                    >
+                      {o}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <form
+                className="se-note"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  check();
+                }}
+              >
+                <label htmlFor="se-note-input">{(task.sentence ?? "___").split("___")[0]}</label>
+                <input
+                  id="se-note-input"
+                  className={`se-note-input ${status === "wrong" ? "wrong" : answered ? "right" : ""}`}
+                  value={note}
+                  autoComplete="off"
+                  aria-label={`Missing word: ${task.sentence ?? ""}`}
+                  disabled={status !== "idle"}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <span>{(task.sentence ?? "___").split("___")[1]}</span>
+                <div className="se-bank" role="group" aria-label="Word bank">
+                  <small>Word bank</small>
+                  {options.map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      className="se-bank-word"
+                      disabled={status !== "idle"}
+                      onClick={() => setNote(o)}
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : stage.mechanic === "picture-pack" ? (
         <div className="se-pack">
           <div className="se-request">
             <ArtImage art={art} className="se-request-art" decorative />
@@ -513,39 +671,50 @@ export function StageEngine({
           </div>
         </div>
       )}
-      <div className="se-footer">
-        <div
-          className={`se-feedback ${status === "wrong" ? "feedback-wrong" : answered ? "feedback-correct" : ""}`}
-          aria-live="polite"
-        >
-          <p>{feedback}</p>
-          {stage.mechanic === "sentence-bridge" && status !== "idle" && task.rule && (
-            <small className="se-rule">Rule reminder: {task.rule}</small>
-          )}
-        </div>
-        <div className="se-actions">
-          {status === "idle" && (
-            <Button variant="outline" onClick={useClue} disabled={clue || powerUps < 1}>
-              <Zap /> {clue ? "Clue shown" : `Use a clue (${powerUps})`}
-            </Button>
-          )}
-          {status === "wrong" && (
-            <>
-              <Button variant="outline" onClick={reveal}>
-                <Eye /> Show answer
+      {!isTrail && (
+        <div className="se-footer">
+          <div
+            className={`se-feedback ${status === "wrong" ? "feedback-wrong" : answered ? "feedback-correct" : ""}`}
+            aria-live="polite"
+          >
+            <p>{feedback}</p>
+            {stage.mechanic === "sentence-bridge" && status !== "idle" && task.rule && (
+              <small className="se-rule">Rule reminder: {task.rule}</small>
+            )}
+          </div>
+          <div className="se-actions">
+            {status === "idle" && (
+              <Button variant="outline" onClick={useClue} disabled={clue || powerUps < 1}>
+                <Zap /> {clue ? "Clue shown" : `Use a clue (${powerUps})`}
               </Button>
-              <Button variant="adventure" onClick={retry}>
-                <RotateCcw /> Try again
+            )}
+            {status === "idle" && isEvidence && (
+              <Button
+                variant="adventure"
+                onClick={check}
+                disabled={task.kind === "note" ? !note.trim() : !evidence.length || chosen === null}
+              >
+                <Check /> Check
               </Button>
-            </>
-          )}
-          {answered && (
-            <Button variant="adventure" onClick={next}>
-              {index < tasks.length - 1 ? "Next task" : "Finish stage"} <ArrowRight />
-            </Button>
-          )}
+            )}
+            {status === "wrong" && (
+              <>
+                <Button variant="outline" onClick={reveal}>
+                  <Eye /> Show answer
+                </Button>
+                <Button variant="adventure" onClick={retry}>
+                  <RotateCcw /> Try again
+                </Button>
+              </>
+            )}
+            {answered && (
+              <Button variant="adventure" onClick={next}>
+                {index < tasks.length - 1 ? "Next task" : "Finish stage"} <ArrowRight />
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {paused && (
         <div className="se-paused" role="dialog" aria-modal="true" aria-label="Stage paused">
           <Pause size={48} />

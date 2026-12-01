@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { difficulties } from "./content";
-import { engineStages, isCorrectAnswer, shuffled, taskOptions } from "./stages";
+import {
+  engineStages,
+  isCorrectAnswer,
+  isCorrectEvidence,
+  satisfiesTrail,
+  shuffled,
+  taskOptions,
+} from "./stages";
 import { vocabulary } from "./vocabulary";
 import {
   completeScoredStage,
@@ -73,5 +80,70 @@ describe("Stage scoring", () => {
     expect(weak.stages[1]?.bestScore).toBe(95);
     expect(weak.stages[1]?.bestTime).toBe(100000);
     expect(weak.powerUps).toBe(strong.powerUps);
+  });
+});
+
+describe("Stages 3 and 4", () => {
+  const perms = (xs: string[]): string[][] =>
+    xs.length <= 1
+      ? [xs]
+      : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p]));
+  it("has 30 Evidence Explorer tasks: five evidence + five note tasks per level", () => {
+    for (const d of difficulties) {
+      const tasks = engineStages[3]?.tasks[d.id] ?? [];
+      expect(tasks).toHaveLength(10);
+      expect(tasks.filter((t) => t.kind === "evidence")).toHaveLength(5);
+      expect(tasks.filter((t) => t.kind === "note")).toHaveLength(5);
+    }
+  });
+  it("points every evidence task at real letter sentences", () => {
+    for (const d of difficulties) {
+      const letter = engineStages[3]?.letters?.[d.id];
+      for (const t of engineStages[3]?.tasks[d.id] ?? [])
+        if (t.kind === "evidence")
+          for (const i of t.evidence ?? []) expect(letter?.sentences[i]).toBeTruthy();
+    }
+  });
+  it("needs both exact evidence and the right answer", () => {
+    const t = engineStages[3]?.tasks.easy[0];
+    expect(t && isCorrectEvidence(t, [1])).toBe(true);
+    expect(t && isCorrectEvidence(t, [1, 2])).toBe(false);
+    expect(t && isCorrectEvidence(t, [])).toBe(false);
+  });
+  it("accepts only listed note variants, ignoring case, spaces and apostrophe style", () => {
+    const t = engineStages[3]?.tasks.core[8];
+    for (const ok of ["twelve", " 12 ", "Twelve o'clock", "12 o’clock", "12:00"])
+      expect(t && isCorrectAnswer(t, ok)).toBe(true);
+    expect(t && isCorrectAnswer(t, "noon")).toBe(false);
+    const loc = engineStages[3]?.tasks.challenging[9];
+    expect(loc && isCorrectAnswer(loc, "Meeting place")).toBe(true);
+    expect(loc && isCorrectAnswer(loc, "place")).toBe(false);
+  });
+  it("has six timetable paths with 30 placements, each with exactly one solution", () => {
+    let placements = 0;
+    for (const d of difficulties) {
+      const paths = engineStages[4]?.paths?.[d.id] ?? [];
+      expect(paths).toHaveLength(2);
+      for (const p of paths) {
+        placements += p.answers.length;
+        const solutions = perms(p.answers).filter((o) => satisfiesTrail(o, p.rules));
+        expect(solutions).toEqual([p.answers]);
+      }
+      expect(engineStages[4]?.tasks[d.id]).toHaveLength(10);
+    }
+    expect(placements).toBe(30);
+  });
+  it("does not repeat any Stage 1–2 prompt", () => {
+    const early = new Set(
+      [1, 2].flatMap((id) =>
+        difficulties.flatMap((d) =>
+          (engineStages[id]?.tasks[d.id] ?? []).map((t) => t.sentence ?? t.prompt),
+        ),
+      ),
+    );
+    for (const id of [3, 4])
+      for (const d of difficulties)
+        for (const t of engineStages[id]?.tasks[d.id] ?? [])
+          expect(early.has(t.sentence ?? t.prompt)).toBe(false);
   });
 });

@@ -1,5 +1,9 @@
 # Reusable stage engine
 
+- [x] Phase 13: reviewed release blockers; preserved the installed learning/save/reward rules and all 294 authored tasks.
+- [x] Phase 13: classroom polish and teacher-gated printable Teacher Guide from Help and Teacher Mode, including blocked-tab print fallback.
+- [x] Phase 13: 204 automated tests, six full journeys, desktop/fullscreen/backup/audio/replay/asset smoke checks; RC1 release notes and quick start in CHAPTER_1_RELEASE_NOTES.md. Classroom-device sound/printing, other engines and human review are explicitly Not Tested, not confirmed blockers.
+
 - [x] Phase 12: centralized Chapter 1 manifest and compatible stable content identifiers.
 - [x] Phase 12: teacher-only content audit with exact inventories and reference validation (240 normal + 54 boss; zero failing checks).
 - [x] Phase 12: six fresh full journeys across A1/A2/B1 at both desktop sizes; save/restore, audio and regression QA recorded in CHAPTER_1_QA.md, with classroom-device and human-review limitations explicit.

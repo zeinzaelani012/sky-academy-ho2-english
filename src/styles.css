@@ -1502,8 +1502,12 @@
   border-radius: 8px;
   box-shadow: var(--shadow-soft);
   outline: none;
+  display: flex;
+  flex-direction: column;
 }
 .modal-title {
+  padding-right: 32px;
+  flex-shrink: 0;
   font-family: var(--font-display);
   font-size: 28px;
   font-weight: 800;
@@ -1517,6 +1521,10 @@
 }
 .modal-body {
   margin-top: 25px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
 }
 .modal-close {
   position: absolute;
@@ -5345,3 +5353,53 @@
 .audio-enable-control { font-size: 10px; max-width: 180px; }
 .topbar-tools { position: relative; }
 .topbar-tools .audio-enable-control { position: absolute; top: 44px; right: 0; z-index: 20; background: var(--card); white-space: nowrap; box-shadow: var(--shadow-soft); }
+
+/* Final classroom polish keeps the existing stage geometry and semantic palette. */
+.game-stage :is(button, input, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.game-stage button:not(:disabled):active { filter: brightness(0.96); }
+.game-stage button:disabled { cursor: not-allowed; }
+.teacher-tools button { font-size: 11px; height: 29px; }
+.teacher-tools > div { gap: 6px; }
+.teacher-enabled .dashboard-center { padding-top: 10px; padding-bottom: 10px; gap: 6px; }
+.teacher-enabled .dashboard-map-banner { height: 60px; }
+.teacher-enabled .dashboard-map-banner > div { top: 5px; }
+.teacher-enabled .dashboard-map-banner h2 { font-size: 24px; margin-top: 1px; }
+.teacher-enabled .dashboard-map-banner p { display: none; }
+.teacher-enabled .dashboard-stage-grid { grid-auto-rows: 66px; gap: 6px; }
+.teacher-enabled .dashboard-stage-card { height: 66px; padding-top: 6px; padding-bottom: 6px; }
+.teacher-enabled .stage-card-bottom { margin-top: 4px; }
+.teacher-enabled .dashboard-boss { height: 44px; padding-top: 5px; padding-bottom: 5px; }
+.teacher-tools > .teacher-badge { display: none; }
+.teacher-tools > div { margin-top: 0; }
+.dashboard-center { overflow-y: auto; overscroll-behavior: contain; }
+.dashboard-stage-grid, .dashboard-boss, .dashboard-epilogue, .teacher-tools { flex-shrink: 0; }
+.classroom-help { display: flex; flex-wrap: wrap; gap: 14px; }
+.classroom-help p { width: 100%; font-size: 16px; line-height: 1.6; }
+.academy-modal:has(.teacher-guide-panel) { width: 1020px; }
+.guide-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.guide-toolbar > span { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.guide-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; }
+.guide-sections { display: flex; flex-direction: column; align-items: stretch; gap: 5px; border-right: 1px solid var(--border); padding-right: 16px; }
+.guide-sections button { justify-content: flex-start; height: 40px; font-size: 15px; white-space: normal; text-align: left; }
+.guide-sections [data-state="active"] { background: var(--success-soft); color: var(--primary); border-left: 3px solid var(--primary); font-weight: 800; }
+.guide-reading { height: 440px; overflow-y: auto; overscroll-behavior: contain; padding: 5px 14px 10px 5px; font-size: 17px; line-height: 1.65; }
+.guide-reading h2 { font-size: 25px; margin-bottom: 14px; }
+.guide-reading p { margin-bottom: 16px; }
+.guide-reading :is(ol, ul) { padding-left: 24px; }
+.guide-reading ol { list-style: decimal; }
+.guide-reading ul { list-style: disc; }
+.guide-reading li { margin-bottom: 14px; }
+.guide-print-status { font-size: 14px; padding: 10px; background: var(--reward-soft); border-left: 3px solid var(--reward); margin-bottom: 12px; }
+.teacher-guide-print-root { display: none; }
+@media print {
+  body:has(.teacher-guide-print-root) > :not(.teacher-guide-print-root) { display: none !important; }
+  html:has(.teacher-guide-print-root), body:has(.teacher-guide-print-root) { height: auto !important; overflow: visible !important; background: var(--card); }
+  .teacher-guide-print-root { display: block; position: static; padding: 0; color: var(--foreground); background: var(--card); font: 11pt/1.55 system-ui, sans-serif; }
+  .teacher-guide-print-root h1 { font-size: 22pt; }
+  .teacher-guide-print-root h2 { font-size: 16pt; margin: 18pt 0 8pt; break-after: avoid; }
+  .teacher-guide-print-root p, .teacher-guide-print-root li { margin-bottom: 8pt; orphans: 3; widows: 3; }
+  @page { margin: 18mm; }
+}

@@ -4,12 +4,9 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  ChevronRight,
   Compass,
-  Flag,
   GraduationCap,
   Home,
-  Lightbulb,
   Maximize,
   Minimize,
   Music2,
@@ -19,6 +16,7 @@ import {
   Star,
   Telescope,
   Trophy,
+  CircleHelp,
   Users,
   Volume2,
   VolumeX,
@@ -27,14 +25,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { chapterOne, chapterLessons as lessons, chapterStageDefinitions as engineStages, chapterBossTasks as bossTasks } from "./chapter-content/manifest";
+import { TeacherGuidePanel } from "./teacher-guide-panel";
 import { ContentAuditPanel } from "./content-audit-panel";
 const { difficulties } = chapterOne;
 import {
   bossUnlocked,
   completeBoss,
-  completeStage,
   completeLearningStage,
-  consumePower,
   isUnlocked,
   saveStageSession,
   saveWritingDraft,
@@ -85,10 +82,7 @@ type View =
   | "dashboard"
   | "map"
   | "prologue"
-  | "story"
   | "stage"
-  | "activity"
-  | "result"
   | "bossStory"
   | "bossBattle"
   | "epilogue"
@@ -97,7 +91,7 @@ type View =
   | "learning"
   | "inventory"
   | "achievements";
-type Modal = "settings" | "leave" | null;
+type Modal = "settings" | "leave" | "help" | null;
 
 function commitBossUpdate(state: GameState, next: BossSession, preview: boolean): GameState {
   const before = state.bossSession;
@@ -151,7 +145,8 @@ export function Academy() {
   const seenAchievements = useRef<Set<AchievementId> | null>(null);
   const celebrationContext = useRef("");
   const [managementPanel, setManagementPanel] = useState<ManagementPanel>(null);
-  const startedAt = useRef(0);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideRequested, setGuideRequested] = useState(false);
   const [view, setView] = useState<View>("dashboard");
   const [stageId, setStageId] = useState(1);
   const [tab, setTab] = useState("Vocabulary");
@@ -160,11 +155,11 @@ export function Academy() {
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [toast, setToast] = useState("");
-  const [selected, setSelected] = useState<number | null>(null);
-  const [mistakes, setMistakes] = useState(0);
-  const [hint, setHint] = useState(false);
-  const [earnedPower, setEarnedPower] = useState(false);
   const [stageDirty, setStageDirty] = useState(false);
+  useEffect(() => {
+    if (teacherMode && guideRequested) { setGuideOpen(true); setGuideRequested(false); }
+    else if (!managementPanel && !teacherMode) setGuideRequested(false);
+  }, [teacherMode, guideRequested, managementPanel]);
   useEffect(() => classroomAudio.mount(), []);
   useEffect(() => { if (ready) classroomAudio.configure(audioPreferences(state)); }, [ready, state.masterSound, state.narration, state.music, state.soundEffects, state.voiceURI, state.speechVolume, state.volume, state.effectsVolume, state.speechRate]);
   useEffect(() => {
@@ -174,10 +169,10 @@ export function Academy() {
   }, [ready, audioSnapshot.voices, state.voiceURI]);
   useEffect(() => {
     classroomAudio.stopSpeech();
-    const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage", "activity", "story", "result"].includes(view) ? "stage" : "map";
+    const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage"].includes(view) ? "stage" : "map";
     classroomAudio.setScene(scene);
   }, [view, app.activeProfileId, state.difficulty, stageId]);
-  useEffect(() => { if (audioOpen || auditOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, modal, managementPanel]);
+  useEffect(() => { if (audioOpen || auditOpen || guideOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, guideOpen, modal, managementPanel]);
   useEffect(() => {
     const context = `${app.activeProfileId}:${state.difficulty}`;
     const next = { context, transactions: state.rewards.transactions.length, achievements: state.rewards.achievements.length, hp: state.bossSession?.hp ?? 225, mood: state.bossSession ? bossMoodFor(state.bossSession.hp, state.bossSession.current) : "full", bossStatus: state.bossSession?.status ?? "none", chapter: chapterFinished(state) };
@@ -215,8 +210,8 @@ export function Academy() {
   }, [toast]);
   useEffect(() => {
     if (storageError)
-      setToast("This browser cannot save progress. Keep this tab open to continue.");
-  }, [storageError]);
+      setToast(loadError || "This browser cannot save progress. Keep this tab open and export a JSON backup before leaving.");
+  }, [storageError, loadError]);
   useEffect(() => {
     if (view === "map")
       setState((s) => ({ ...s, rewards: markMapEntered(s.rewards, s.difficulty, Date.now()) }));
@@ -246,10 +241,7 @@ export function Academy() {
       dashboard: "Teacher Dashboard",
       map: "Chapter Map",
       prologue: "Prologue",
-      story: "Island Story",
       stage: "Island Stage",
-      activity: "Island Activity",
-      result: "Island Result",
       bossStory: "Observatory Story",
       bossBattle: "Observatory Battle",
       epilogue: "Epilogue",
@@ -278,12 +270,9 @@ export function Academy() {
   const skipCelebration = useCallback(() => setCelebrationQueue((queue) => queue.slice(1)), []);
   const difficulty = difficulties.find((d) => d.id === state.difficulty) ?? difficulties[1];
   const lesson = lessons.find((l) => l.id === stageId) ?? lessons[0];
-  const question = lesson?.questions[state.difficulty];
-  const correct = selected !== null && selected === question?.answer;
-  const completed = Object.keys(state.scores).length;
   const go = (next: View) => {
     if (
-      (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) &&
+      (view === "bossBattle" || (view === "stage" && stageDirty)) &&
       next !== view
     ) {
       setPendingView(next);
@@ -312,19 +301,14 @@ export function Academy() {
     if (destination.stageId !== undefined) setStageId(destination.stageId);
     setView(destination.view);
   };
-  const resetQuestion = () => {
-    setSelected(null);
-    setHint(false);
-  };
   const visitLesson = (id: number) => {
     if (!isUnlocked(id, state)) {
       setToast(`Explore island ${id - 1} to unlock this island.`);
       return;
     }
     setStageId(id);
-    setMistakes(0);
-    resetQuestion();
-    setView(engineStages[id] ? "stage" : "story");
+    if (!engineStages[id]) { setToast("This island is unavailable. Ask your teacher to run Content Audit."); return; }
+    setView("stage");
   };
   const visitBoss = () => {
     if (!bossUnlocked(state)) {
@@ -338,7 +322,7 @@ export function Academy() {
       setManagementPanel("pin");
       return;
     }
-    if (panel !== "pin" && (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty))) {
+    if (panel !== "pin" && (view === "bossBattle" || (view === "stage" && stageDirty))) {
       setToast("Leave this activity before changing profiles or classroom data.");
       return;
     }
@@ -375,13 +359,6 @@ export function Academy() {
     }
     if (action === "powers") openPanel("rewards");
   };
-  const startActivity = () => {
-    resetQuestion();
-    setMistakes(0);
-    startedAt.current = Date.now();
-    setState((s) => startAttempt(s, stageId));
-    setView("activity");
-  };
   const startBoss = () => {
     setState((s) => ({
       ...startAttempt(s, "boss"),
@@ -390,28 +367,13 @@ export function Academy() {
     setView("bossBattle");
   };
   const exportClassroom = () => {
+    if (loadError) { setToast("The saved classroom is unreadable and has been kept unchanged. Import a known valid backup; do not export the empty recovery classroom as your backup."); return; }
     exportBackup(app);
     setToast("Classroom backup exported with all students and difficulties.");
   };
   const openLearning = (nextTab = "Vocabulary") => {
     setTab(nextTab);
     go("learning");
-  };
-  const answer = (index: number) => {
-    if (selected !== null || !question) return;
-    setSelected(index);
-    if (index !== question.answer) setMistakes((m) => m + 1);
-  };
-  const continueActivity = () => {
-    if (!correct) {
-      resetQuestion();
-      return;
-    }
-    setEarnedPower(!state.scores[stageId]);
-    setState((s) =>
-      completeStage(s, stageId, mistakes, Math.max(0, Date.now() - startedAt.current)),
-    );
-    setView("result");
   };
   const updateBoss = useCallback((update: BossSession | ((session: BossSession) => BossSession)) => {
     setState((s) => {
@@ -429,11 +391,6 @@ export function Academy() {
       if (bossPowerUnavailable(s.bossSession, task, id, s.rewards, preview)) return s;
       return commitBossUpdate(s, applyBossPower(s.bossSession, task, id), preview);
     });
-  };
-  const useHint = () => {
-    if (hint || state.powerUps < 1) return;
-    setHint(true);
-    setState(consumePower);
   };
   const toggleFullscreen = async () => {
     try {
@@ -516,19 +473,12 @@ export function Academy() {
             <span className="topbar-divider short" />
             <Button
               variant="ghost"
-              size={fullscreen ? "default" : "icon"}
+              size="icon"
               aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               onClick={() => void toggleFullscreen()}
             >
-              {fullscreen ? (
-                <>
-                  <Minimize />
-                  Exit fullscreen
-                </>
-              ) : (
-                <Maximize />
-              )}
+              {fullscreen ? <Minimize /> : <Maximize />}
             </Button>
             <Button
               variant="ghost"
@@ -569,6 +519,7 @@ export function Academy() {
               onEpilogue={() => openEpilogue()}
               onPreviewEpilogue={() => openEpilogue(true)}
               onPreviewAssessment={() => openAssessment(true)}
+              onTeacherGuide={() => { setToast(""); setGuideOpen(true); }}
               onContentAudit={() => { if (teacherMode) { setToast(''); setAuditOpen(true); } }}
               onInventory={() => setView("inventory")}
               onAchievements={() => setView("achievements")}
@@ -613,28 +564,6 @@ export function Academy() {
                 <Users size={22} />
                 <span>One class. One team. A whole sky to explore.</span>
               </div>
-            </StoryPanel>
-          )}
-          {view === "story" && lesson && (
-            <StoryPanel
-              art={stageArt[stageId] ?? narrativeArt.prologue}
-              eyebrow={`ISLAND 0${stageId} · ${lesson.place.toUpperCase()}`}
-              title={lesson.title}
-              action="Start activity"
-              onAction={() => startActivity()}
-              onBack={() => setView("map")}
-            >
-              <p>{lesson.story}</p>
-              <div className="word-callout">
-                <BookOpen size={24} />
-                <div>
-                  <strong>{lesson.word}</strong>
-                  <span>{lesson.meaning}</span>
-                </div>
-              </div>
-              <span className="sample-label">
-                Temporary lesson · {difficulty?.name} {difficulty?.level}
-              </span>
             </StoryPanel>
           )}
           {view === "stage" && lesson && engineStages[stageId] && (
@@ -722,149 +651,6 @@ export function Academy() {
               onRequestTeacher={() => openPanel("pin")}
             />
           )}
-          {view === "activity" && question && (
-            <section className="activity-view">
-              <div className="activity-content">
-                <div className="activity-heading">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Leave activity"
-                    title="Leave activity"
-                    onClick={() => go("map")}
-                  >
-                    <ArrowLeft />
-                  </Button>
-                  <span className="eyebrow">
-                    {`ISLAND 0${stageId} OF 08 · ${lesson?.place.toUpperCase()}`}
-                  </span>
-                  <span className="activity-level">{difficulty?.level}</span>
-                </div>
-                <div className="activity-progress">
-                  <div className="single-progress" />
-                </div>
-                <span className="sample-label">Temporary lesson · Choose one answer together</span>
-                <h1>{question.prompt}</h1>
-                {view === "activity" && (
-                  <div className="question-vocabulary-strip">
-                    {(stageVocabulary[stageId] ?? []).map((id) => {
-                      const item = vocabulary.find((v) => v.id === id);
-                      return item ? (
-                        <span key={id}>
-                          <ArtImage square art={{ src: item.image, alt: item.alt }} />
-                          <strong>{item.word}</strong>
-                        </span>
-                      ) : null;
-                    })}
-                  </div>
-                )}
-                <div className="answer-options">
-                  {question.options.map((option, i) => (
-                    <Button
-                      key={option}
-                      variant="sky"
-                      className={`answer-option ${selected === i ? (correct ? "answer-correct" : "answer-wrong") : ""}`}
-                      disabled={selected !== null && selected !== i}
-                      onClick={() => answer(i)}
-                    >
-                      <span className="answer-letter">{String.fromCharCode(65 + i)}</span>
-                      <span>{option}</span>
-                      {selected === i && (correct ? <Check /> : <X />)}
-                    </Button>
-                  ))}
-                </div>
-                <div
-                  className={`answer-feedback ${selected === null ? "" : correct ? "feedback-correct" : "feedback-wrong"}`}
-                  aria-live="polite"
-                >
-                  {selected === null ? (
-                    hint ? (
-                      <>
-                        <Lightbulb size={20} />
-                        {question.hint}
-                      </>
-                    ) : (
-                      <>
-                        <Users size={20} />
-                        Let’s hear your class’s ideas.
-                      </>
-                    )
-                  ) : correct ? (
-                    <>
-                      <Check size={22} />
-                      Great thinking! You’ve got it.
-                    </>
-                  ) : (
-                    <>
-                      <Lightbulb size={22} />
-                      Not quite. Talk it over and try again.
-                    </>
-                  )}
-                </div>
-                <div className="activity-actions">
-                  <Button
-                    variant="outline"
-                    onClick={useHint}
-                    disabled={hint || state.powerUps < 1 || selected !== null}
-                  >
-                    <Zap />
-                    {hint ? "Clue revealed" : `Reveal a clue (${state.powerUps})`}
-                  </Button>
-                  <Button
-                    variant="adventure"
-                    disabled={selected === null}
-                    onClick={continueActivity}
-                  >
-                    {selected !== null && !correct ? "Try again" : "Continue"}
-                    <ArrowRight />
-                  </Button>
-                </div>
-              </div>
-              <div className="activity-art">
-                <ArtImage art={stageArt[stageId] ?? narrativeArt.prologue} eager />
-                <div className="activity-art-caption">
-                  <Sparkles size={24} />
-                  <h2>Every idea matters.</h2>
-                  <p>Think. Share. Discover.</p>
-                </div>
-              </div>
-            </section>
-          )}
-          {view === "result" && (
-            <section className="result-view">
-              <span className="eyebrow">ISLAND 0{stageId} · ADVENTURE COMPLETE</span>
-              <div className="result-emblem">
-                <Flag size={56} />
-              </div>
-              <Stars count={Math.max(1, 3 - mistakes)} />
-              <h1>Wonderful work, {student.name}!</h1>
-              <p>You explored {lesson?.place}. A new discovery is yours.</p>
-              <div className="result-rewards">
-                <span>
-                  <Star size={23} />
-                  {Math.max(1, 3 - mistakes)} stars this round
-                </span>
-                <span>
-                  <Zap size={23} />
-                  {earnedPower ? "+1 power-up" : "Best score saved"}
-                </span>
-              </div>
-              <div className="result-actions">
-                <Button variant="outline" onClick={() => setView("map")}>
-                  <Compass />
-                  Back to map
-                </Button>
-                <Button
-                  variant="adventure"
-                  onClick={() => (stageId < 8 ? visitLesson(stageId + 1) : visitBoss())}
-                >
-                  {stageId < 8 ? "Next island" : "Visit observatory"}
-                  <ArrowRight />
-                </Button>
-              </div>
-              <span className="sample-label">{completed}/8 learning islands explored</span>
-            </section>
-          )}
           {view === "epilogue" && (state.bossComplete || (chapterPreview && teacherMode)) && (
             <Epilogue key={`${student.id}-${state.difficulty}-${chapterPreview}`} state={state} studentName={student.name} preview={chapterPreview && teacherMode} onBack={() => { setChapterPreview(false); setView("map"); }} onPanel={(panel, conclusion) => setState(s => viewEpilogue(s, panel, conclusion, Date.now(), chapterPreview))} onReflection={() => openAssessment(chapterPreview)} />
           )}
@@ -951,7 +737,8 @@ export function Academy() {
               Learning menu
             </Button>
           </nav>
-          <span className={teacherMode ? "teacher-badge" : "footer-message"}>
+          <Button variant="ghost" size="sm" onClick={() => setModal("help")}><CircleHelp size={16} /> Help</Button>
+          {loadError ? <Button variant="destructive" size="sm" onClick={() => openPanel('import')}>Saved classroom unreadable · Import backup</Button> : <span className={teacherMode ? "teacher-badge" : "footer-message"}>
             {teacherMode ? (
               <>
                 <ShieldIcon />
@@ -963,22 +750,24 @@ export function Academy() {
                 {storageError ? "Progress not saved" : "Your adventure is saved on this device"}
               </>
             )}
-          </span>
+          </span>}
         </footer>
+        <TeacherGuidePanel open={guideOpen} teacherMode={teacherMode} onClose={() => setGuideOpen(false)} container={stageElement} />
         <AudioSettingsPanel settings={audioPreferences(state)} onChange={patch => setState(s => ({ ...s, ...patch }))} open={audioOpen} onClose={() => setAudioOpen(false)} container={stageElement} teacherMode={teacherMode} />
         <AcademyModal
-          title={modal === "settings" ? "Classroom settings" : "Leave this activity?"}
+          title={modal === "settings" ? "Classroom settings" : modal === "help" ? "Classroom help" : "Leave this activity?"}
           description={
-            modal === "settings"
+            modal === "help" ? "Sky Academy: My Classes · Chapter 1" : modal === "settings"
               ? "Make the classroom feel just right."
               : view === "bossBattle"
                 ? "Your exact item, HP, attempts, and power-ups are saved. Return whenever your class is ready."
-                : "This question will restart next time. Completed islands and rewards are safe."
+                : "Your checkpoint is saved. Return to this island to continue. Completed islands and rewards are safe."
           }
           open={modal !== null}
           onClose={() => setModal(null)}
           container={stageElement}
         >
+          {modal === "help" && <div className="classroom-help"><p>Classroom progress stays in this browser. Export a JSON backup before clearing storage or changing devices.</p><Button variant="adventure" onClick={() => { setModal(null); setToast(""); if (teacherMode) setGuideOpen(true); else { setGuideRequested(true); openPanel("pin"); } }}><BookOpen /> Teacher Guide</Button><Button variant="outline" onClick={() => { setModal(null); setAudioOpen(true); }}><Volume2 /> Audio Settings</Button></div>}
           {modal === "settings" && (
             <div className="settings-content">
               <div className="setting-row"><div><strong>Classroom audio</strong><small>English voices, gentle music and sound effects</small></div><Button variant="outline" onClick={() => { setModal(null); setAudioOpen(true); }}><Volume2 /> Audio Settings</Button></div>
@@ -990,7 +779,7 @@ export function Academy() {
                       key={d.id}
                       variant={state.difficulty === d.id ? "adventure" : "outline"}
                       aria-pressed={state.difficulty === d.id}
-                      disabled={view === "activity" || view === "bossBattle" || view === "stage"}
+                      disabled={view === "bossBattle" || view === "stage"}
                       onClick={() => setState((s) => ({ ...s, difficulty: d.id }))}
                     >
                       {d.name} {d.level}
@@ -1064,8 +853,6 @@ export function Academy() {
               <Button
                 variant="adventure"
                 onClick={() => {
-                  resetQuestion();
-                  setMistakes(0);
                   setView(pendingView);
                   setModal(null);
                 }}
@@ -1087,20 +874,18 @@ export function Academy() {
           notify={setToast}
           onChanged={() => {
             setView("dashboard");
-            resetQuestion();
-            setMistakes(0);
           }}
           container={stageElement}
           rewardPreview={rewardPreview}
           setRewardPreview={setRewardPreview}
         />
-        {celebrationQueue[0] && !managementPanel && (
+        {celebrationQueue[0] && !managementPanel && !modal && !audioOpen && !auditOpen && !guideOpen && (
           <AchievementCelebration
             record={celebrationQueue[0]}
             onSkip={skipCelebration}
           />
         )}
-        {toast && !modal && !managementPanel && (
+        {toast && !modal && !managementPanel && !audioOpen && !auditOpen && !guideOpen && (
           <div className="academy-toast" role="status">
             <span className="toast-icon">
               <Check size={18} />
@@ -1125,7 +910,4 @@ function ShieldIcon() {
 }
 function KeyIcon() {
   return <GraduationCap size={14} />;
-}
-function LockIcon() {
-  return <ChevronRight size={14} />;
 }

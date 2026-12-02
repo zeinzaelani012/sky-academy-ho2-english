@@ -142,7 +142,7 @@ export function WritingWorkshop({
     onResult("revealed");
   };
   const submit = () => {
-    if (!open || submittedAt || !analysis.genuine) return;
+    if (!open || submittedAt || draftRef.current?.submittedAt || !analysis.genuine) return;
     saveRef.current();
     const now = Date.now();
     const next: WritingDraft = {

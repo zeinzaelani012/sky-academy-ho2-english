@@ -59,3 +59,4 @@ use the editor.
 - Completion certificates render in a separate print-only body portal with escaped React text and only certificate fields; this excludes classroom controls and private records from printing.
 - Save all normal-stage checkpoints through the existing versioned profile format, including timetable-owned state; this permits safe resume without mixing students or difficulty scores.
 - Keep content auditing pure and Teacher Mode gated; diagnostics must never grade, spend rewards, or mutate progress.
+- Keep Teacher Guide data static and teacher-gated; escaped local tabs and guide-only print portals exclude profile data.

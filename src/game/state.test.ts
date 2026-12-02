@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { difficulties, lessons } from "./content";
+import { chapterOne } from './chapter-content/manifest';
 import {
   bossUnlocked,
   completeStage,
@@ -18,11 +19,11 @@ describe("Sky Academy classroom rules", () => {
   });
   it("has exactly eight learning islands with playable content at every difficulty", () => {
     expect(lessons).toHaveLength(8);
-    for (const lesson of lessons)
+    for (const stage of chapterOne.stages)
       for (const difficulty of difficulties) {
-        const q = lesson.questions[difficulty.id];
-        expect(q.options[q.answer]).toBeTruthy();
-        expect(q.options).toHaveLength(3);
+        const tasks = stage.definition.tasks[difficulty.id];
+        expect(tasks).toHaveLength(10);
+        expect(tasks.every(task => task.answer.trim().length > 0)).toBe(true);
       }
   });
   it("starts with only island one available and unlocks the next island after completion", () => {

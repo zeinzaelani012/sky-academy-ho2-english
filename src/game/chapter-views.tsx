@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Download, Printer, RotateCcw, Star, Trophy, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -57,6 +57,7 @@ export function CanDoAssessment({ state, studentName, preview, onBack, onChoose,
 }) {
   const [demonstration, setDemonstration] = useState<ChapterProgress['draft']>([null,null,null,null,null]);
   const [review, setReview] = useState(false);
+  const submitted = useRef(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const speech = useSpeech(state.voiceURI, state.speechVolume);
@@ -72,7 +73,7 @@ export function CanDoAssessment({ state, studentName, preview, onBack, onChoose,
     </fieldset>)}</div>
     <div className="chapter-actions"><span role="status">{speech.error || (!speech.available ? 'Audio unavailable. Your teacher can read each goal.' : preview ? 'Demonstration only. Submission is disabled.' : review ? 'Review your five choices before submitting.' : `${draft.filter(v => v !== null).length}/5 choices saved`)}</span>
       <Button variant="outline" onClick={onBack}>Save and Finish Later</Button>
-      {review ? <><Button variant="outline" onClick={() => setReview(false)}>Edit My Answers</Button><Button variant="adventure" disabled={preview || !ready} onClick={onSubmit}><Check /> Submit Reflection</Button></> : <Button variant="adventure" disabled={!ready} onClick={() => { speech.stop(); setReview(true); }}>Review My Answers <ArrowRight /></Button>}
+      {review ? <><Button variant="outline" onClick={() => { submitted.current = false; setReview(false); }}>Edit My Answers</Button><Button variant="adventure" disabled={preview || !ready} onClick={() => { if (submitted.current || preview || !ready) return; submitted.current = true; speech.stop(); onSubmit(); }}><Check /> Submit Reflection</Button></> : <Button variant="adventure" disabled={!ready} onClick={() => { speech.stop(); setReview(true); }}>Review My Answers <ArrowRight /></Button>}
     </div>
     {teacherMode && !preview && <div className="chapter-actions"><Button variant="teacher" size="sm" onClick={() => setHistoryOpen(true)}><BookOpen /> Current and previous reflections ({chapter.history.length})</Button><Button variant="outline" size="sm" onClick={() => setResetOpen(true)}><RotateCcw /> Reset Can-Do Reflection</Button></div>}
     <AcademyModal title="Current and previous reflections" description={`${studentName} · ${difficulties.find(d => d.id === state.difficulty)?.level}. Earlier submissions are kept when answers change.`} open={historyOpen} onClose={() => setHistoryOpen(false)} container={container}><div className="reflection-history">{[...chapter.history].sort((a,b) => b.submittedAt-a.submittedAt).map(r => <article key={r.id}><strong>{displayDate(r.submittedAt)} · {r.id === latestReflection(chapter)?.id ? 'Current' : 'Previous'}</strong>{canDoGoals.map((g,i) => <p key={g.text}>{g.text}<br />{r.ratings[i]} {r.ratings[i] === 1 ? "star" : "stars"} — {confidenceLabels[(r.ratings[i] ?? 1)-1]}</p>)}</article>)}{!chapter.history.length && <p>No submitted reflections yet.</p>}</div></AcademyModal>

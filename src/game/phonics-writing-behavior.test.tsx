@@ -143,6 +143,8 @@ describe("Writing Workshop behavior", () => {
     });
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(result).toHaveBeenCalledTimes(1);
     expect(result).toHaveBeenCalledWith("first");
     expect(save).toHaveBeenLastCalledWith(
       expect.objectContaining({

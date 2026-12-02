@@ -44,3 +44,9 @@ Phase 11 uses one classroom audio manager; no external audio, microphone, record
 ## Chapter 1 Content & QA Report
 
 Phase 12 report: [Chapter 1 Content & QA Report](./CHAPTER_1_QA.md). Teacher Mode → Content Audit → Run Content Audit shows local task totals and specific Pass, Warning, and Fail findings without changing any student record.
+
+## Chapter 1 Release Notes
+
+Phase 13: [Chapter 1 Release Notes and final test matrix](./CHAPTER_1_RELEASE_NOTES.md), including release status, classroom limitations, backup guidance and the five-step teacher quick start.
+
+Open **Teacher Mode → Teacher Guide**, or **Help → Teacher Guide** and enter the teacher PIN. **Print Teacher Guide** generates a local printable tab; blocked tabs use a guide-only print fallback. No student records are included. Test projector sound, installed voices and physical printing on the classroom device before teaching.

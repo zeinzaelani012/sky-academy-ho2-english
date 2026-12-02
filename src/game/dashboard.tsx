@@ -29,7 +29,7 @@ import { activeProfile, type AppState, type AvatarId } from "./profiles";
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
 import { PowerIcon } from "./reward-views";
-import { epilogueStatus, latestReflection } from "./chapter";
+import { continueDestination, epilogueStatus, latestReflection } from "./chapter";
 import { Stars } from "./shared";
 export function ProfileAvatar({ avatar, small = false }: { avatar: AvatarId; small?: boolean }) {
   return (
@@ -69,6 +69,7 @@ export function TeacherDashboard({
   onPreviewEpilogue,
   onPreviewAssessment,
   onContentAudit,
+  onTeacherGuide,
 }: {
   app: AppState;
   state: GameState;
@@ -89,13 +90,16 @@ export function TeacherDashboard({
   onPreviewEpilogue: () => void;
   onPreviewAssessment: () => void;
   onContentAudit: () => void;
+  onTeacherGuide: () => void;
 }) {
   const student = activeProfile(app);
   const complete = Object.keys(state.scores).length;
   const reflection = latestReflection(state.chapter);
   const confidence = state.chapter.draft.filter(v => v !== null);
+  const destination = continueDestination(state);
+  const nextLabel = destination.stageId ? lessons.find(l => l.id === destination.stageId)?.place : ({ prologue: 'Prologue', map: 'Chapter map', bossStory: 'Muddle Observatory', bossBattle: 'Resume observatory', epilogue: 'Epilogue', assessment: 'Can-Do reflection', chapterComplete: 'Chapter Complete' } as Record<string, string>)[destination.view] ?? 'Chapter map';
   return (
-    <section className="teacher-dashboard">
+    <section className={`teacher-dashboard ${teacherMode ? 'teacher-enabled' : ''}`}>
       <aside className="teacher-left">
         <span className="eyebrow">YOUR CLASSROOM</span>
         <h1>Teacher dashboard</h1>
@@ -172,7 +176,7 @@ export function TeacherDashboard({
             <strong>Chapter progress</strong>
             <span>{totalStars(state)} / 24 stars</span>
             <small>
-              {state.bossComplete ? "Observatory complete" : "A sky full of possibilities"}
+              Next: {nextLabel}
             </small>
           </div>
         </div>
@@ -299,6 +303,7 @@ export function TeacherDashboard({
               Teacher controls active
             </span>
             <div>
+              <Button variant="teacher" size="sm" onClick={onTeacherGuide}><BookOpen size={13} /> Teacher Guide</Button>
               <Button variant="teacher" size="sm" onClick={onContentAudit}><ClipboardCheck size={13} /> Content Audit</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewEpilogue}>Preview Epilogue</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewAssessment}>Demonstrate Can-Do</Button>

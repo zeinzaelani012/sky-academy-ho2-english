@@ -50,6 +50,7 @@ it('blocks review until five choices and never auto-submits', () => {
   fireEvent.click(screen.getByRole('button',{name:'Review My Answers'}));
   expect(submit).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:'Submit Reflection'}));
+  fireEvent.click(screen.getByRole('button',{name:'Submit Reflection'}));
   expect(submit).toHaveBeenCalledTimes(1);
 });
 it('demonstration choices never update genuine draft or submit', () => {

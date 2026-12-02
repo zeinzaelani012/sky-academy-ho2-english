@@ -28,15 +28,25 @@ import { SoundSonar } from "./sound-sonar";
 import { RolePlaySpotlight } from "./role-play-spotlight";
 import { useSpeech } from "./speech";
 import { speakingPercent } from "./speaking-score";
+import { PhonicsCliffs } from "./phonics-cliffs";
+import { WritingWorkshop } from "./writing-workshop";
 import {
   isCorrectAnswer,
   isCorrectEvidence,
   shuffled,
+  stageActivityId,
   taskOptions,
   type StageDefinition,
   type StageTask,
 } from "./stages";
-import { scorePoints, starsForPercent, type TaskOutcome } from "./state";
+import {
+  emptyStageSession,
+  scorePoints,
+  starsForPercent,
+  type StageSession,
+  type TaskOutcome,
+  type WritingDraft,
+} from "./state";
 
 type Phase = "opening" | "play" | "closing" | "results";
 type Status = "idle" | "wrong" | "correct" | "revealed";
@@ -58,15 +68,19 @@ export function StageEngine({
   art,
   difficulty,
   levelLabel,
+  studentName,
   teacherMode,
   powerUps,
   firstCompletion,
   bestScore,
   voiceURI,
   speechVolume,
+  session,
   container,
   onStartAttempt,
   onComplete,
+  onSession,
+  onSaveDraft,
   onUsePower,
   onDirty,
   onExit,
@@ -79,15 +93,19 @@ export function StageEngine({
   art: Illustration;
   difficulty: Difficulty;
   levelLabel: string;
+  studentName: string;
   teacherMode: boolean;
   powerUps: number;
   firstCompletion: boolean;
   bestScore: number;
   voiceURI: string;
   speechVolume: number;
+  session?: StageSession | undefined;
   container: HTMLElement | null;
   onStartAttempt: () => void;
   onComplete: (points: number, total: number, elapsed: number) => void;
+  onSession: (session: StageSession) => void;
+  onSaveDraft: (activityId: string, draft: WritingDraft) => void;
   onUsePower: () => void;
   onDirty: (dirty: boolean) => void;
   onExit: () => void;
@@ -116,8 +134,12 @@ export function StageEngine({
   const [attempt, setAttempt] = useState(0);
   const [trailScore, setTrailScore] = useState<TaskOutcome[]>([]);
   const [speakingScores, setSpeakingScores] = useState<number[]>([]);
+  const [reviewing, setReviewing] = useState(false);
   const isListening = stage.mechanic === "sound-sonar";
   const isSpeaking = stage.mechanic === "role-play-spotlight";
+  const isPhonics = stage.mechanic === "phonics-cliffs";
+  const isWriting = stage.mechanic === "writing-workshop";
+  const hasSession = isPhonics || isWriting;
   const speech = useSpeech(voiceURI, speechVolume);
   const isEvidence = stage.mechanic === "evidence-explorer";
   const isTrail = stage.mechanic === "timetable-trails";
@@ -155,21 +177,63 @@ export function StageEngine({
     setNote("");
     setWrongMsg("");
   };
-  const begin = () => {
+  const persist = (current: number, nextOutcomes: TaskOutcome[], elapsedValue = elapsed()) => {
+    if (!hasSession) return;
+    const completed = tasks.flatMap((_, i) =>
+      nextOutcomes[i] ? [stageActivityId(stage.id, i)] : [],
+    );
+    onSession({
+      current,
+      completed,
+      outcomes: [...nextOutcomes],
+      elapsed: Math.max(0, Math.round(elapsedValue)),
+      drafts: session?.drafts ?? {},
+    });
+  };
+  const start = (fresh: boolean) => {
+    const saved = hasSession && !fresh ? session : undefined;
+    const savedCompleted = saved?.completed ?? [];
+    const canResume = Boolean(
+      saved &&
+      savedCompleted.length < tasks.length &&
+      (saved.current > 0 ||
+        savedCompleted.length > 0 ||
+        saved.elapsed > 0 ||
+        Object.keys(saved.drafts).length > 0),
+    );
+    const resumedOutcomes = canResume ? (saved?.outcomes ?? []) : [];
+    const firstIncomplete = tasks.findIndex(
+      (_, i) => !savedCompleted.includes(stageActivityId(stage.id, i)),
+    );
+    const resumedIndex = canResume
+      ? firstIncomplete >= 0
+        ? firstIncomplete
+        : Math.min(saved?.current ?? 0, tasks.length - 1)
+      : 0;
     setOrders(tasks.map((t) => shuffled(taskOptions(t))));
-    setIndex(0);
-    setOutcomes([]);
+    setIndex(resumedIndex);
+    setOutcomes(resumedOutcomes);
     setTrailScore([]);
     setSpeakingScores([]);
     setAttempt((a) => a + 1);
+    setReviewing(false);
     resetTask();
     setPaused(false);
-    elapsedBefore.current = 0;
+    elapsedBefore.current = canResume ? (saved?.elapsed ?? 0) : 0;
     runningSince.current = Date.now();
     setWasFirst(firstCompletion);
-    onStartAttempt();
+    if (!canResume) onStartAttempt();
+    if (hasSession)
+      onSession({
+        current: resumedIndex,
+        completed: savedCompleted,
+        outcomes: resumedOutcomes,
+        elapsed: canResume ? (saved?.elapsed ?? 0) : 0,
+        drafts: session?.drafts ?? {},
+      });
     setPhase("play");
   };
+  const begin = () => start(false);
   const pause = (value: boolean) => {
     if (value && runningSince.current !== null) {
       elapsedBefore.current += Date.now() - runningSince.current;
@@ -177,6 +241,7 @@ export function StageEngine({
     }
     if (!value && runningSince.current === null) runningSince.current = Date.now();
     setPaused(value);
+    persist(index, outcomes, elapsedBefore.current);
   };
   const choose = (option: string) => {
     if (!task || paused || status === "correct" || status === "revealed" || status === "wrong")
@@ -235,9 +300,23 @@ export function StageEngine({
     setStatus("revealed");
     setOutcomes((o) => [...o, "revealed"]);
   };
+  const recordOutcome = (outcome: TaskOutcome) => {
+    if (outcomes[index]) return;
+    const nextOutcomes = [...outcomes];
+    nextOutcomes[index] = outcome;
+    setOutcomes(nextOutcomes);
+    persist(index, nextOutcomes);
+  };
   const next = () => {
+    if (reviewing) {
+      setReviewing(false);
+      setPhase("results");
+      return;
+    }
     if (index < tasks.length - 1) {
-      setIndex((i) => i + 1);
+      const nextIndex = index + 1;
+      persist(nextIndex, outcomes);
+      setIndex(nextIndex);
       resetTask();
       return;
     }
@@ -246,10 +325,27 @@ export function StageEngine({
   const finish = (list: TaskOutcome[]) => {
     pause(true);
     const time = elapsedBefore.current;
+    persist(index, list, time);
     setFinalTime(time);
     setOutcomes(list);
     onComplete(scorePoints(list), tasks.length, time);
     setPhase("closing");
+  };
+  const teacherComplete = () => {
+    if (!teacherMode || !hasSession || reviewing) return;
+    if (!outcomes[index]) {
+      const nextOutcomes = [...outcomes];
+      nextOutcomes[index] = "revealed";
+      setOutcomes(nextOutcomes);
+      persist(index, nextOutcomes);
+      if (index === tasks.length - 1) {
+        finish(nextOutcomes);
+        return;
+      }
+      persist(index + 1, nextOutcomes);
+      setIndex((value) => value + 1);
+      resetTask();
+    }
   };
   const gradeSpeaking = (rating: number) => {
     const scores = [...speakingScores, rating];
@@ -275,10 +371,11 @@ export function StageEngine({
   };
   const restart = () => {
     setConfirm(null);
-    begin();
+    start(true);
   };
   const exit = () => {
     setConfirm(null);
+    persist(index, outcomes);
     onExit();
   };
 
@@ -300,7 +397,16 @@ export function StageEngine({
         art={art}
         eyebrow={`ISLAND 0${stage.id} · ${place.toUpperCase()} · ${stage.mechanicName.toUpperCase()}`}
         title={title}
-        action="Start the stage"
+        action={
+          hasSession &&
+          session &&
+          session.completed.length < tasks.length &&
+          (session.completed.length > 0 ||
+            session.current > 0 ||
+            Object.keys(session.drafts).length > 0)
+            ? "Continue stage"
+            : "Start the stage"
+        }
         onAction={begin}
         onBack={onExit}
       >
@@ -355,6 +461,18 @@ export function StageEngine({
           <p className="se-best">
             Best saved: {Math.max(bestScore, percent)}%. Replays never lower a best result.
           </p>
+          {stage.id === 8 && (
+            <div className="ww-chapter-celebration" role="status">
+              <Star size={24} />
+              <div>
+                <strong>Chapter 1 learning stages complete!</strong>
+                <span>
+                  Wonderful work, {studentName}. Muddle Observatory remains unavailable until Phase
+                  9.
+                </span>
+              </div>
+            </div>
+          )}
           <ul className="se-conditions" aria-label="Power-up conditions">
             <li className={wasFirst ? "met" : ""}>
               <Zap size={16} />
@@ -399,16 +517,41 @@ export function StageEngine({
               </p>
             </div>
           )}
+          {isWriting && teacherMode && (
+            <div className="ww-result-reviews" aria-label="Open writing reviews">
+              {tasks.flatMap((taskItem, i) =>
+                taskItem.writing?.open
+                  ? [
+                      <Button
+                        key={i}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setIndex(i);
+                          setReviewing(true);
+                          setPaused(false);
+                          setPhase("play");
+                        }}
+                      >
+                        Review activity {i + 1}
+                      </Button>,
+                    ]
+                  : [],
+              )}
+            </div>
+          )}
           <div className="result-actions">
             <Button variant="outline" onClick={onExit}>
-              <Compass /> Back to map
+              <Compass /> {stage.id === 8 ? "Return to Map" : "Back to map"}
             </Button>
-            <Button variant="outline" onClick={begin}>
-              <RotateCcw /> Play again
+            <Button variant="outline" onClick={() => start(true)}>
+              <RotateCcw /> Replay Stage
             </Button>
-            <Button variant="adventure" onClick={onNext}>
-              {nextLabel} <ArrowRight />
-            </Button>
+            {stage.id !== 8 && (
+              <Button variant="adventure" onClick={onNext}>
+                {nextLabel} <ArrowRight />
+              </Button>
+            )}
           </div>
         </div>
         <ol className="se-answer-list" aria-label="Correct answers">
@@ -498,6 +641,11 @@ export function StageEngine({
             : `TASK ${index + 1} OF ${tasks.length}`}
         </span>
         <span className="activity-level">{levelLabel}</span>
+        {hasSession && (
+          <span className="se-student" title="Current student">
+            {studentName}
+          </span>
+        )}
         <span className="se-score" aria-label="Current points">
           {points} pts
         </span>
@@ -526,6 +674,16 @@ export function StageEngine({
             <KeyRound /> Answer key
           </Button>
         )}
+        {teacherMode && hasSession && !reviewing && (
+          <Button
+            variant="teacher"
+            size="sm"
+            onClick={teacherComplete}
+            disabled={Boolean(outcomes[index])}
+          >
+            <Check /> Complete activity
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => setConfirm("exit")}>
           <LogOut /> Exit to map
         </Button>
@@ -544,7 +702,30 @@ export function StageEngine({
           />
         ))}
       </div>
-      {isSpeaking ? (
+      {isPhonics ? (
+        <PhonicsCliffs
+          key={`${attempt}-${index}`}
+          task={task}
+          number={index + 1}
+          speech={speech}
+          clue={clue}
+          powerUps={powerUps}
+          onUseClue={useClue}
+          onResult={recordOutcome}
+          onNext={next}
+        />
+      ) : isWriting ? (
+        <WritingWorkshop
+          key={`${attempt}-${index}`}
+          task={task}
+          number={index + 1}
+          draft={session?.drafts[stageActivityId(stage.id, index)]}
+          teacherMode={teacherMode}
+          onSaveDraft={(draft) => onSaveDraft(stageActivityId(stage.id, index), draft)}
+          onResult={recordOutcome}
+          onNext={next}
+        />
+      ) : isSpeaking ? (
         <RolePlaySpotlight
           task={task}
           art={art}
@@ -776,7 +957,7 @@ export function StageEngine({
           </div>
         </div>
       )}
-      {!isTrail && !isSpeaking && (
+      {!isTrail && !isSpeaking && !isPhonics && !isWriting && (
         <div className="se-footer">
           <div
             className={`se-feedback ${status === "wrong" ? "feedback-wrong" : answered ? "feedback-correct" : ""}`}
@@ -852,7 +1033,7 @@ export function StageEngine({
             {tasks.map((t, i) => (
               <li key={i}>
                 <span>{t.lead ?? t.sentence ?? t.prompt}</span>
-                <strong>{label(stage, t.answer)}</strong>
+                <strong>{isWriting && t.writing?.open ? t.model : label(stage, t.answer)}</strong>
               </li>
             ))}
           </ol>

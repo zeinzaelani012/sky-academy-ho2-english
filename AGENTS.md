@@ -47,3 +47,6 @@ use the editor.
 - Typed answers are graded only against `answer` + explicit `accepted` variants via `normalizeAnswer` (no fuzzy/AI grading); timetable rules are encoded as data so tests prove each path has one solution.
 - Sound Sonar uses cancellable system speech and synchronously opens escaped, self-contained script tabs with a modal fallback; no profile data enters printable documents.
 - Role-play Spotlight accepts teacher rubric ratings only (3/2/0) and saves their total out of 30 through shared stage completion; no microphone, recognition, or automated speech grading is used.
+- Phonics Cliffs owns task-level sound, spelling, sorting, and dictation interactions; audio starts only on button presses through the shared cancellable speech hook.
+- Writing Workshop stores per-profile/difficulty sessions, drafts, original submissions, and teacher reviews; explicit draft writes are authoritative and stale session merges keep the newest `savedAt` copy.
+- Open writing uses advisory surface-feature checks only, never AI or right/wrong grammar grading; Stage 8 records learning completion while the observatory stays disabled until Phase 9.

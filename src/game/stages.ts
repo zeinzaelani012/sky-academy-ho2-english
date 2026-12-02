@@ -1,6 +1,47 @@
 import type { Difficulty } from "./content";
 import { readingLibrary, scheduleGardens } from "./stages-reading-schedule";
 import { listeningLake, speakingAmphitheater } from "./stages-listening-speaking";
+import { phonicsCliffs, writingWorkshop } from "./stages-phonics-writing";
+
+export interface PhonicsGroup {
+  label: string;
+  items: string[];
+}
+export interface PhonicsSpec {
+  mode:
+    | "choice"
+    | "gap"
+    | "audio-choice"
+    | "sort"
+    | "select"
+    | "odd"
+    | "count"
+    | "arrange"
+    | "dictation";
+  words?: string[];
+  audio?: string[];
+  options?: string[];
+  correct?: string[];
+  groups?: PhonicsGroup[];
+  reveal?: string;
+}
+export interface WritingSpec {
+  open?: boolean;
+  wordBank: string[];
+  support?: string[];
+  frames?: string[];
+  minSentences?: number;
+  maxSentences?: number;
+  minWords?: number;
+  maxWords?: number;
+  subjects?: number;
+  supplies?: number;
+  days?: number;
+  questions?: number;
+  phrases?: string[];
+  because?: boolean;
+  doDoesHaveQuestions?: number;
+}
 
 /** One auto-graded task. For picture tasks, `answer` and `distractors` are vocabulary ids. */
 export interface StageTask {
@@ -10,7 +51,7 @@ export interface StageTask {
   /** Sentence Bridge: the sentence with a single ___ gap. */
   sentence?: string;
   answer: string;
-  distractors: [string, string, string];
+  distractors?: [string, string, string];
   hint: string;
   explain: string;
   skill: string;
@@ -26,6 +67,8 @@ export interface StageTask {
   roles?: string[];
   support?: string[];
   requirement?: string;
+  phonics?: PhonicsSpec;
+  writing?: WritingSpec;
 }
 export type StageMechanic =
   | "picture-pack"
@@ -33,7 +76,9 @@ export type StageMechanic =
   | "evidence-explorer"
   | "timetable-trails"
   | "sound-sonar"
-  | "role-play-spotlight";
+  | "role-play-spotlight"
+  | "phonics-cliffs"
+  | "writing-workshop";
 export interface StageLetter {
   title: string;
   sentences: string[];
@@ -732,6 +777,8 @@ export const engineStages: Record<number, StageDefinition> = {
   4: scheduleGardens,
   5: listeningLake,
   6: speakingAmphitheater,
+  7: phonicsCliffs,
+  8: writingWorkshop,
 };
 
 /** Treat straight and curly apostrophes (and spacing) as the same answer. */
@@ -747,7 +794,10 @@ export function isCorrectAnswer(task: StageTask, choice: string): boolean {
   return [task.answer, ...(task.accepted ?? [])].some((a) => normalizeAnswer(a) === c);
 }
 export function taskOptions(task: StageTask): string[] {
-  return [task.answer, ...task.distractors];
+  return [task.answer, ...(task.distractors ?? [])];
+}
+export function stageActivityId(stageId: number, index: number): string {
+  return `${stageId}-${index + 1}`;
 }
 /** Returns a shuffled copy; the source list is never changed. */
 export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {

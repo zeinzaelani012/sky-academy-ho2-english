@@ -13,7 +13,6 @@ import {
   Settings,
   Sparkles,
   Sun,
-  Telescope,
   Trophy,
   Users,
 } from "lucide-react";
@@ -22,7 +21,7 @@ import { chapterMap } from "./illustrations";
 import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
-import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
+import { isUnlocked, totalStars, type GameState } from "./state";
 import { Stars } from "./shared";
 import { ProfileAvatar } from "./dashboard";
 import type { AvatarId } from "./profiles";
@@ -199,19 +198,18 @@ export function ClassroomMap({
               </div>
             );
           })}
-          <div
-            className={`island-marker boss-marker ${bossUnlocked(state) ? "unlocked" : "locked"}`}
-          >
+          <div className="island-marker boss-marker locked">
             <Button
               variant="sky"
               className="island-node"
-              aria-label="Muddle Observatory"
-              title="Complete all eight islands to unlock the boss"
+              aria-label="Muddle Observatory — coming in Phase 9"
+              title="Observatory challenge coming in Phase 9"
+              disabled
               onClick={onBoss}
             >
-              {state.bossComplete ? <Check /> : <Telescope />}
+              <LockKeyhole />
             </Button>
-            {!dashboard && <span className="island-label">Muddle Observatory</span>}
+            {!dashboard && <span className="island-label">Muddle Observatory · Phase 9</span>}
           </div>
         </div>
         {dashboard ? (
@@ -223,7 +221,7 @@ export function ClassroomMap({
               <span className="eyebrow">YOUR NEXT ADVENTURE</span>
               <h2>
                 {complete === 8
-                  ? "The observatory awaits"
+                  ? "Chapter 1 learning complete!"
                   : state.prologueSeen
                     ? "Welcome back, explorers!"
                     : "Welcome to Sky Academy"}
@@ -242,10 +240,10 @@ export function ClassroomMap({
             <span className="map-legend">
               <span className="legend-dot" />{" "}
               {complete === 8
-                ? "All islands explored — visit the observatory!"
+                ? "All learning islands explored — celebration saved!"
                 : `Island ${Math.min(complete + 1, 8)} is ready to explore`}
             </span>
-            <span className="sample-label">Temporary lessons · Chapter 1 preview</span>
+            <span className="sample-label">Eight fully authored learning islands</span>
           </div>
         )}
       </section>

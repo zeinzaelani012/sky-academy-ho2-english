@@ -3872,3 +3872,541 @@
   white-space: pre-line;
   font-size: 14px;
 }
+
+/* Stage 7 — Phonics Cliffs */
+.se-student {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 800;
+}
+.se-phonics-cliffs .se-toolbar,
+.se-writing-workshop .se-toolbar {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.se-phonics-cliffs .se-toolbar button,
+.se-writing-workshop .se-toolbar button {
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 11px;
+}
+.pc-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pc-teaching {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 16px;
+  border: 2px solid var(--sky-deep);
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.pc-teaching strong {
+  color: var(--primary);
+  font-size: 13px;
+}
+.pc-teaching p {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.pc-demo {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pc-demo button {
+  height: 34px;
+  padding-inline: 10px;
+}
+.pc-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 16px;
+}
+.pc-sound-panel,
+.pc-response {
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 16px 20px;
+}
+.pc-sound-panel h1 {
+  margin: 8px 0 12px;
+  font-size: 25px;
+  line-height: 1.25;
+}
+.pc-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  font-size: 14px;
+}
+.pc-audio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.pc-audio button {
+  height: 36px;
+  font-size: 12px;
+}
+.pc-fallback,
+.pc-audio-error {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pc-target-word {
+  margin-top: 16px;
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 800;
+  color: var(--primary);
+  text-align: center;
+}
+.pc-sentence {
+  margin-top: 16px;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.pc-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pc-options button {
+  min-height: 54px;
+  height: auto;
+  white-space: normal;
+  font-size: 17px;
+}
+.pc-options button.picked {
+  border-color: var(--sky-deep);
+  background: var(--secondary);
+}
+.pc-gap-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-height: 130px;
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 2;
+  text-align: center;
+}
+.pc-gap-input {
+  width: 74px;
+  min-height: 44px;
+  margin: 0 7px;
+  padding: 5px 9px;
+  border: 2px dashed var(--sky-deep);
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 22px;
+  text-align: center;
+}
+.pc-gap-input.wide {
+  width: 100%;
+  margin: 5px 0 0;
+  text-align: left;
+}
+.pc-dictation,
+.pc-count {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.pc-count {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pc-dictation label,
+.pc-count label {
+  font-size: 14px;
+  font-weight: 800;
+}
+.pc-dictation .pc-gap-input,
+.pc-count .pc-gap-input {
+  display: block;
+  width: 100%;
+  margin: 6px 0 0;
+}
+.pc-word-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.pc-word-select button {
+  font-size: 18px;
+}
+.pc-arrange {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.pc-arranged {
+  min-height: 78px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 2px dashed var(--sky-deep);
+  border-radius: 9px;
+  background: var(--secondary);
+}
+.pc-arranged > span {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.pc-sort-words {
+  display: grid;
+  gap: 7px;
+}
+.pc-sort-words > div {
+  display: grid;
+  grid-template-columns: 105px repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 7px;
+}
+.pc-sort-words strong {
+  font-size: 18px;
+}
+.pc-sort-words button {
+  height: 35px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+.pc-complete-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--primary);
+  background: var(--success-soft);
+}
+.pc-complete-answer strong {
+  color: var(--primary);
+}
+.pc-footer {
+  flex: 0 0 auto;
+  min-height: 66px;
+}
+
+/* Stage 8 — Writing Workshop */
+.ww-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.28fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 18px;
+}
+.ww-support,
+.ww-editor {
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  padding: 14px 18px;
+}
+.ww-support {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ww-support h1 {
+  margin: 7px 0 10px;
+  font-size: 23px;
+  line-height: 1.25;
+}
+.ww-support-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 5px;
+}
+.ww-support-scroll section {
+  margin-bottom: 12px;
+}
+.ww-support-scroll h2 {
+  margin-bottom: 6px;
+  color: var(--primary);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.ww-support-scroll p {
+  margin: 5px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ww-word-bank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ww-word-bank span {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--secondary);
+  font-size: 12px;
+  font-weight: 750;
+}
+.ww-frame {
+  padding: 6px 9px;
+  border-left: 2px solid var(--reward);
+  background: var(--reward-soft);
+  font-weight: 750;
+}
+.ww-original-note {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--accent);
+}
+.ww-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.ww-editor > label,
+.ww-editor-heading label {
+  font-size: 14px;
+  font-weight: 800;
+}
+.ww-structured-input {
+  min-height: 140px;
+  resize: none;
+  border: 2px solid var(--sky-deep);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 14px;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1.5;
+}
+.ww-structured-input.wrong {
+  border-color: var(--destructive);
+  background: var(--danger-soft);
+}
+.ww-structured-input.right {
+  border-color: var(--primary);
+  background: var(--success-soft);
+}
+.ww-input-note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ww-editor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.ww-editor-heading span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.ww-textarea {
+  flex: 0 0 145px;
+  min-height: 145px;
+  resize: vertical;
+  overflow-y: auto;
+  border: 2px solid var(--sky-deep);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.ww-draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.ww-draft-row button {
+  height: 30px;
+}
+.ww-checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--muted);
+}
+.ww-checklist > strong {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.ww-checklist > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.ww-checklist > div.met > span {
+  color: var(--primary);
+  font-weight: 900;
+}
+.ww-checklist small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.ww-submitted {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--success-soft);
+  color: var(--primary);
+}
+.ww-submitted > div {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.ww-model {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--accent);
+  font-size: 12px;
+}
+.ww-model summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.ww-model p {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.ww-review {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 2px solid var(--reward);
+}
+.ww-review-heading,
+.ww-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ww-review-heading {
+  justify-content: space-between;
+}
+.ww-review-heading span,
+.ww-review-actions span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.ww-review-status {
+  display: flex;
+  gap: 7px;
+}
+.ww-rubric {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+.ww-rubric label,
+.ww-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 750;
+}
+.ww-rubric select,
+.ww-comment textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 5px;
+  font: inherit;
+}
+.ww-comment textarea {
+  min-height: 45px;
+  resize: vertical;
+}
+.ww-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 58px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.ww-footer .se-feedback {
+  font-size: 13px;
+}
+.ww-chapter-celebration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 540px;
+  padding: 10px 14px;
+  border: 2px solid var(--reward);
+  border-radius: 10px;
+  background: var(--reward-soft);
+  text-align: left;
+}
+.ww-chapter-celebration > svg {
+  flex-shrink: 0;
+  color: var(--reward);
+}
+.ww-chapter-celebration > div {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.ww-chapter-celebration strong {
+  font-size: 17px;
+}
+.ww-result-reviews {
+  display: flex;
+  gap: 8px;
+}
+.se-results:has(.ww-chapter-celebration) .se-results-summary {
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: flex-start;
+  padding-top: 8px;
+}

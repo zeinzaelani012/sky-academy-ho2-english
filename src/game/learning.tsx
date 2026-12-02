@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canDoStatements, difficulties, lessons } from "./content";
-import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
+import { isUnlocked, totalStars, type GameState } from "./state";
 import { Stars, StatusMark } from "./shared";
 import { ProfileAvatar } from "./dashboard";
 import type { AvatarId } from "./profiles";
@@ -228,11 +228,12 @@ export function LearningMenu({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={!bossUnlocked(state)}
+                  disabled
                   onClick={onBoss}
+                  title="Observatory challenge coming in Phase 9"
                 >
-                  {state.bossComplete ? "Revisit" : bossUnlocked(state) ? "Explore" : "Locked"}
-                  <ArrowRight />
+                  Phase 9
+                  <LockKeyhole />
                 </Button>
               </div>
             </div>

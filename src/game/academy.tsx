@@ -34,6 +34,8 @@ import {
   consumePower,
   grantPowers,
   isUnlocked,
+  saveStageSession,
+  saveWritingDraft,
   startAttempt,
   totalStars,
 } from "./state";
@@ -165,14 +167,11 @@ export function Academy() {
     setView(engineStages[id] ? "stage" : "story");
   };
   const visitBoss = () => {
-    if (!bossUnlocked(state)) {
-      setToast("Explore all eight learning islands to unlock the observatory.");
-      return;
-    }
-    setBossIndex(0);
-    setMistakes(0);
-    resetQuestion();
-    setView("bossStory");
+    setToast(
+      bossUnlocked(state)
+        ? "All learning-stage progress is saved. The Muddle Observatory challenge arrives in Phase 9."
+        : "Explore all eight learning islands first. The observatory challenge arrives in Phase 9.",
+    );
   };
   const openPanel = (panel: ManagementPanel) => {
     if (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) {
@@ -481,16 +480,22 @@ export function Academy() {
               art={stageArt[stageId] ?? narrativeArt.prologue}
               difficulty={state.difficulty}
               levelLabel={`${difficulty?.name ?? ""} ${difficulty?.level ?? ""}`}
+              studentName={student.name}
               teacherMode={teacherMode}
               powerUps={state.powerUps}
               firstCompletion={!state.scores[stageId]}
               bestScore={state.stages[stageId]?.bestScore ?? 0}
               voiceURI={state.voiceURI}
               speechVolume={state.speechVolume}
+              session={state.sessions[stageId]}
               container={stageElement}
               onStartAttempt={() => setState((s) => startAttempt(s, stageId))}
               onComplete={(points, total, elapsed) =>
                 setState((s) => completeScoredStage(s, stageId, points, total, elapsed))
+              }
+              onSession={(session) => setState((s) => saveStageSession(s, stageId, session))}
+              onSaveDraft={(activityId, draft) =>
+                setState((s) => saveWritingDraft(s, activityId, draft))
               }
               onUsePower={() => setState(consumePower)}
               onDirty={setStageDirty}

@@ -147,6 +147,38 @@ const recordSchema = z.object({
   attempts: count.default(0),
 });
 const scoreKey = z.string().regex(/^[1-8]$/);
+const sessionKey = z.string().regex(/^[78]$/);
+const activityKey = z.string().regex(/^[78]-(?:[1-9]|10)$/);
+const timestamp = z.number().int().min(0).max(4102444800000);
+const rubricSchema = z.object({
+  taskCompletion: z.number().int().min(0).max(3).default(0),
+  grammarUse: z.number().int().min(0).max(3).default(0),
+  organization: z.number().int().min(0).max(3).default(0),
+  capitalizationPunctuation: z.number().int().min(0).max(3).default(0),
+});
+const draftSchema = z.object({
+  text: z.string().max(20000).default(""),
+  savedAt: timestamp.default(0),
+  submittedText: z.string().max(20000).default(""),
+  submittedAt: timestamp.nullable().default(null),
+  reviewStatus: z.enum(["not-reviewed", "needs-revision", "reviewed"]).default("not-reviewed"),
+  teacherComment: z.string().max(2000).default(""),
+  rubric: rubricSchema.prefault({}),
+});
+const sessionSchema = z.object({
+  current: z.number().int().min(0).max(9).default(0),
+  completed: z
+    .array(activityKey)
+    .max(10)
+    .refine((items) => new Set(items).size === items.length)
+    .default([]),
+  outcomes: z
+    .array(z.enum(["first", "retry", "revealed"]))
+    .max(10)
+    .default([]),
+  elapsed: z.number().min(0).max(31536000000).default(0),
+  drafts: z.record(z.string().regex(/^8-(?:[1-9]|10)$/), draftSchema).default({}),
+});
 const inventorySchema = z.object({
   compass: count.default(3),
   lens: count.default(0),
@@ -159,6 +191,7 @@ const progressSchema = z
   .object({
     scores: z.record(scoreKey, z.number().int().min(1).max(3)).default({}),
     stages: z.record(scoreKey, recordSchema).default({}),
+    sessions: z.record(sessionKey, sessionSchema).default({}),
     powerUps: count.optional(),
     inventory: inventorySchema.prefault({}),
     earnedPowerUps: count.default(0),

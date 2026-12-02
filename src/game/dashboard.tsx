@@ -27,7 +27,7 @@ import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { activeProfile, type AppState, type AvatarId } from "./profiles";
-import { bossUnlocked, isUnlocked, powerTypes, totalStars, type GameState } from "./state";
+import { isUnlocked, powerTypes, totalStars, type GameState } from "./state";
 import { Stars } from "./shared";
 export function ProfileAvatar({ avatar, small = false }: { avatar: AvatarId; small?: boolean }) {
   return (
@@ -215,7 +215,7 @@ export function TeacherDashboard({
         <div className="stage-grid-heading">
           <strong>Learning islands</strong>
           <span>
-            Temporary lessons · {difficulties.find((d) => d.id === state.difficulty)?.level}
+            10 activities per island · {difficulties.find((d) => d.id === state.difficulty)?.level}
           </span>
         </div>
         {(state.unlockAll || state.unlockBoss) && (
@@ -266,21 +266,19 @@ export function TeacherDashboard({
             );
           })}
         </div>
-        <Button variant="sky" className="dashboard-boss" onClick={onBoss}>
+        <Button variant="sky" className="dashboard-boss" disabled onClick={onBoss}>
           <span className="dashboard-boss-icon">
             <Telescope size={27} />
           </span>
           <span>
             <strong>Muddle Observatory</strong>
             <small>
-              {state.bossComplete
-                ? `Complete · Best ${state.bossRecord.bestScore}% · ${Math.round((state.bossRecord.bestTime ?? 0) / 1000)}s`
-                : bossUnlocked(state)
-                  ? "Ready for your final team challenge"
-                  : "Complete all eight islands to unlock"}
+              {complete === 8
+                ? "Learning stages saved · Observatory challenge coming in Phase 9"
+                : "Observatory challenge coming in Phase 9"}
             </small>
           </span>
-          {state.bossComplete ? <Check /> : bossUnlocked(state) ? <ArrowRight /> : <LockKeyhole />}
+          <LockKeyhole />
         </Button>
         {teacherMode && (
           <div className="teacher-tools">
@@ -323,7 +321,7 @@ export function TeacherDashboard({
               <div
                 className={`power-item ${state.inventory[p.id] ? "" : "power-empty"}`}
                 key={p.id}
-                title={`${p.name}: ${state.inventory[p.id]}. One power-up reveals a clue in the sample activity.`}
+                title={`${p.name}: ${state.inventory[p.id]}. One power-up reveals a clue during an island activity.`}
               >
                 <Icon size={19} />
                 <span>{p.name}</span>
@@ -333,7 +331,7 @@ export function TeacherDashboard({
           })}
         </div>
         <small className="inventory-note">
-          {state.earnedPowerUps} earned · Sample activity: reveal a clue
+          {state.earnedPowerUps} earned · Island activities: reveal a clue
         </small>
         <div className="dashboard-section-heading">
           <h2>Recent achievements</h2>

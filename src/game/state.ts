@@ -14,9 +14,41 @@ export interface StageRecord {
   bestTime: number | null;
   attempts: number;
 }
+export type TaskOutcome = "first" | "retry" | "revealed";
+export type WritingReviewStatus = "not-reviewed" | "needs-revision" | "reviewed";
+export interface WritingRubric {
+  taskCompletion: number;
+  grammarUse: number;
+  organization: number;
+  capitalizationPunctuation: number;
+}
+export interface WritingDraft {
+  text: string;
+  savedAt: number;
+  submittedText: string;
+  submittedAt: number | null;
+  reviewStatus: WritingReviewStatus;
+  teacherComment: string;
+  rubric: WritingRubric;
+}
+export interface StageSession {
+  current: number;
+  completed: string[];
+  outcomes: TaskOutcome[];
+  elapsed: number;
+  drafts: Record<string, WritingDraft>;
+}
+export const emptyStageSession = (): StageSession => ({
+  current: 0,
+  completed: [],
+  outcomes: [],
+  elapsed: 0,
+  drafts: {},
+});
 export interface Progress {
   scores: Record<number, number>;
   stages: Record<number, StageRecord>;
+  sessions: Record<number, StageSession>;
   powerUps: number;
   inventory: Record<PowerId, number>;
   earnedPowerUps: number;
@@ -40,6 +72,7 @@ export function freshProgress(): Progress {
   return {
     scores: {},
     stages: {},
+    sessions: {},
     powerUps: 3,
     inventory: { compass: 3, lens: 0, spark: 0, time: 0, look: 0, focus: 0 },
     earnedPowerUps: 0,
@@ -208,7 +241,6 @@ export function readSavedState(raw: string | null): GameState {
     return { ...initialState, ...freshProgress() };
   }
 }
-export type TaskOutcome = "first" | "retry" | "revealed";
 export const outcomePoints: Record<TaskOutcome, number> = { first: 1, retry: 0.5, revealed: 0 };
 export function scorePoints(outcomes: TaskOutcome[]): number {
   return outcomes.reduce((sum, o) => sum + outcomePoints[o], 0);
@@ -244,4 +276,36 @@ export function completeScoredStage<T extends Progress>(
     earnedPowerUps: state.earnedPowerUps + (first ? 1 : 0),
   };
   return { ...next, achievements: earnedAchievements(next) };
+}
+export function saveStageSession<T extends Progress>(
+  state: T,
+  id: number,
+  session: StageSession,
+): T {
+  const previousDrafts = state.sessions[id]?.drafts ?? {};
+  const drafts = { ...session.drafts };
+  for (const [activityId, previous] of Object.entries(previousDrafts)) {
+    const incoming = session.drafts[activityId];
+    // A session rendered before submission can contain an older copy of the same draft.
+    // Explicit draft writes use saveWritingDraft below and are always authoritative.
+    drafts[activityId] = !incoming || previous.savedAt >= incoming.savedAt ? previous : incoming;
+  }
+  return {
+    ...state,
+    sessions: { ...state.sessions, [id]: { ...session, drafts } },
+  };
+}
+export function saveWritingDraft<T extends Progress>(
+  state: T,
+  activityId: string,
+  draft: WritingDraft,
+): T {
+  const session = state.sessions[8] ?? emptyStageSession();
+  return {
+    ...state,
+    sessions: {
+      ...state.sessions,
+      8: { ...session, drafts: { ...session.drafts, [activityId]: draft } },
+    },
+  };
 }

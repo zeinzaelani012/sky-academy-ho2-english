@@ -47,6 +47,13 @@ export interface StageSession {
   outcomes: TaskOutcome[];
   elapsed: number;
   drafts: Record<string, WritingDraft>;
+  trail?: TrailCheckpoint | undefined;
+}
+export interface TrailCheckpoint {
+  active: number;
+  placed: (string | null)[][];
+  locks: (TaskOutcome | null)[][];
+  checks: number[];
 }
 export const emptyStageSession = (): StageSession => ({
   current: 0,

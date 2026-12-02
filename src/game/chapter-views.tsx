@@ -4,13 +4,13 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, Download, Printer, RotateCcw, S
 import { Button } from '@/components/ui/button';
 import { ArtImage } from './art-image';
 import { bossArt, narrativeArt } from './illustrations';
-import { vocabulary } from './vocabulary';
-import { difficulties, lessons } from './content';
+import { chapterOne, chapterLessons as lessons } from './chapter-content/manifest';
+const { vocabulary, difficulties, canDo: canDoGoals, epilogue: epiloguePanels } = chapterOne;
 import type { GameState } from './state';
 import { AcademyModal, Stars } from './shared';
 import { useSpeech } from './speech';
 import { achievements } from './rewards';
-import { canDoGoals, confidenceLabels, displayDate, epiloguePanels, freshChapter, latestReflection, reflectionReady, writingExcerpt, type ChapterProgress } from './chapter';
+import { confidenceLabels, displayDate, freshChapter, latestReflection, reflectionReady, writingExcerpt, type ChapterProgress } from './chapter';
 
 type CommonProps = { state: GameState; studentName: string; preview: boolean; onBack: () => void };
 export function Epilogue({ state, studentName, preview, onBack, onPanel, onReflection }: CommonProps & { onPanel: (panel: number, conclusion: boolean) => void; onReflection: () => void }) {

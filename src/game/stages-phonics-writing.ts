@@ -50,7 +50,7 @@ const phonicsTasks: Record<Difficulty, StageTask[]> = {
     choice("fish", "end", "sh"),
     choice("sock", "beginning", "s"),
     phonics(
-      "Complete _op with sh or s to make shop.",
+      "Complete _op with sh or s to name a place where people buy supplies.",
       "sh",
       "gap",
       "Shop begins like ship.",
@@ -269,7 +269,7 @@ const phonicsTasks: Record<Difficulty, StageTask[]> = {
       "She washes six shirts.",
       "arrange",
       "Begin with She and end with shirts.",
-      "She washes six shirts. The sh sound is at the end of washes and the beginning of shirts.",
+      "She washes six shirts. The sh sound is inside washes, before its final iz sound, and at the beginning of shirts.",
       { words: ["washes", "She", "shirts", "six"], correct: ["She", "washes", "six", "shirts"] },
     ),
     phonics(

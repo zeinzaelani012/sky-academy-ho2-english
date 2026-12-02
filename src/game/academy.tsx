@@ -26,7 +26,9 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { difficulties, lessons } from "./content";
+import { chapterOne, chapterLessons as lessons, chapterStageDefinitions as engineStages, chapterBossTasks as bossTasks } from "./chapter-content/manifest";
+import { ContentAuditPanel } from "./content-audit-panel";
+const { difficulties } = chapterOne;
 import {
   bossUnlocked,
   completeBoss,
@@ -50,7 +52,6 @@ import { Management } from "./management";
 import { ArtImage } from "./art-image";
 import { narrativeArt, stageArt } from "./illustrations";
 import { vocabulary, stageVocabulary } from "./vocabulary";
-import { engineStages } from "./stages";
 import { StageEngine } from "./stage-engine";
 import {
   inventoryTotal,
@@ -64,7 +65,6 @@ import {
 } from "./rewards";
 import { AchievementCelebration, AchievementGallery, InventoryView } from "./reward-views";
 import { BossBattle, BossBriefing, createBossBattle } from "./boss-battle";
-import { bossTasks } from "./boss-tasks";
 import {
   applyBossPower,
   bossPowerUnavailable,
@@ -142,6 +142,7 @@ export function Academy() {
   const chapterContext = useRef("");
   const [chapterPreview, setChapterPreview] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
   const audioSnapshot = useAudioSnapshot();
   const audioProgress = useRef<{ context: string; transactions: number; achievements: number; hp: number; mood: string; bossStatus: string; chapter: boolean } | null>(null);
   const [teacherMode, setTeacherMode] = useState(false);
@@ -176,7 +177,7 @@ export function Academy() {
     const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage", "activity", "story", "result"].includes(view) ? "stage" : "map";
     classroomAudio.setScene(scene);
   }, [view, app.activeProfileId, state.difficulty, stageId]);
-  useEffect(() => { if (audioOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, modal, managementPanel]);
+  useEffect(() => { if (audioOpen || auditOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, modal, managementPanel]);
   useEffect(() => {
     const context = `${app.activeProfileId}:${state.difficulty}`;
     const next = { context, transactions: state.rewards.transactions.length, achievements: state.rewards.achievements.length, hp: state.bossSession?.hp ?? 225, mood: state.bossSession ? bossMoodFor(state.bossSession.hp, state.bossSession.current) : "full", bossStatus: state.bossSession?.status ?? "none", chapter: chapterFinished(state) };
@@ -454,6 +455,7 @@ export function Academy() {
         if (target instanceof Element && target.closest(".difficulty-options button, .vocabulary-filter button")) classroomAudio.effect("selection");
       }}>
         <header className="topbar">
+          <ContentAuditPanel teacherMode={teacherMode} open={auditOpen} container={stageElement} onClose={() => setAuditOpen(false)} />
           <Button
             variant="ghost"
             className="academy-brand"
@@ -567,6 +569,7 @@ export function Academy() {
               onEpilogue={() => openEpilogue()}
               onPreviewEpilogue={() => openEpilogue(true)}
               onPreviewAssessment={() => openAssessment(true)}
+              onContentAudit={() => { if (teacherMode) { setToast(''); setAuditOpen(true); } }}
               onInventory={() => setView("inventory")}
               onAchievements={() => setView("achievements")}
             />
@@ -597,7 +600,7 @@ export function Academy() {
             <StoryPanel
               art={narrativeArt.prologue}
               eyebrow="PROLOGUE · A NEW SCHOOL DAY"
-              title="Welcome to the sky."
+              title={chapterOne.prologue.title}
               action="Let’s explore"
               onAction={() => {
                 setState((s) => ({ ...s, prologueSeen: true }));
@@ -605,16 +608,7 @@ export function Academy() {
               }}
               onBack={() => setView("map")}
             >
-              <p>
-                High above the clouds, the academy’s class timetable has broken into glowing pieces
-                from its brass projector. The teacher and classmates need your team’s help to put
-                the school day back in order.
-              </p>
-              <p>
-                Meet Amina, Leo, Mei, and Yusuf. Together, you’ll explore eight learning islands,
-                share your ideas, and help the academy’s clockwork observatory get ready for the
-                end-of-day celebration.
-              </p>
+              {chapterOne.prologue.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
               <div className="story-callout">
                 <Users size={22} />
                 <span>One class. One team. A whole sky to explore.</span>
@@ -969,9 +963,6 @@ export function Academy() {
                 {storageError ? "Progress not saved" : "Your adventure is saved on this device"}
               </>
             )}
-          </span>
-          <span className="chapter-next" aria-disabled="true">
-            Chapter 2 — coming later <LockIcon />
           </span>
         </footer>
         <AudioSettingsPanel settings={audioPreferences(state)} onChange={patch => setState(s => ({ ...s, ...patch }))} open={audioOpen} onClose={() => setAudioOpen(false)} container={stageElement} teacherMode={teacherMode} />

@@ -24,7 +24,8 @@ import {
 import { Button } from "@/components/ui/button";
 import type { Difficulty } from "./content";
 import { difficulties } from "./content";
-import { bossTasks, type BossTask } from "./boss-tasks";
+import type { BossTask } from "./boss-tasks";
+import { chapterBossTasks as bossTasks } from "./chapter-content/manifest";
 import {
   advanceBoss,
   answerBossItem,

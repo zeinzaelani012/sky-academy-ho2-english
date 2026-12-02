@@ -1,5 +1,9 @@
 # Reusable stage engine
 
+- [x] Phase 12: centralized Chapter 1 manifest and compatible stable content identifiers.
+- [x] Phase 12: teacher-only content audit with exact inventories and reference validation (240 normal + 54 boss; zero failing checks).
+- [x] Phase 12: six fresh full journeys across A1/A2/B1 at both desktop sizes; save/restore, audio and regression QA recorded in CHAPTER_1_QA.md, with classroom-device and human-review limitations explicit.
+
 - [x] Shared stage engine: opening/closing story, 10 scored tasks, retry/reveal, timer, pause, restart, teacher answer key, exit confirm, results.
 - [x] Stage 1 Supply Beach "Picture Pack" (drag or click into backpack) — 30 tasks.
 - [x] Stage 2 Word Woods "Sentence Bridge" (word/short-answer tiles with rule reminders) — 30 tasks.

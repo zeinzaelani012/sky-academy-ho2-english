@@ -2,8 +2,9 @@ import { useState } from "react";
 import { BookOpen, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GameState } from "./state";
-import { vocabulary, filterVocabulary, type VocabularyCategory } from "./vocabulary";
-import { languageGuide } from "./language-guide";
+import { filterVocabulary, type VocabularyCategory } from "./vocabulary";
+import { chapterOne } from "./chapter-content/manifest";
+const { vocabulary, languageGuide } = chapterOne;
 import { ArtImage } from "./art-image";
 import { PronounceButton, useSpeech, VoiceControls } from "./speech";
 export interface LearningSpeechProps {

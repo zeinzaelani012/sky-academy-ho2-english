@@ -207,9 +207,9 @@ const coreTasks = [
   }),
   task("core", 12, {
     skill: "Listening", kind: "text", script: "She washes six shirts near the shop.",
-    prompt: "Which word ends with the sh sound, and how many shirts are mentioned?",
-    fields: ["Word ending with sh", "Number of shirts"], answers: ["washes", "six"], accepted: [["washes"], ["six", "6"]],
-    hint: "One verb ends with sh; listen for the number before shirts.", explanation: "Washes ends with sh, and there are six shirts.",
+    prompt: "Which action word contains the sh sound, and how many shirts are mentioned?",
+    fields: ["Action word containing sh", "Number of shirts"], answers: ["washes", "six"], accepted: [["washes"], ["six", "6"]],
+    hint: "Listen inside the action word, then for the number before shirts.", explanation: "Washes contains sh before its final iz sound, and there are six shirts.",
   }),
   task("core", 13, {
     skill: "Writing", kind: "text",
@@ -321,7 +321,7 @@ const challengingTasks = [
   task("challenging", 12, {
     skill: "Listening", kind: "multi-select", script: "She washes six shirts, and the shop opens at seven.",
     prompt: "Select every heard word containing the sh sound.", options: ["She", "washes", "six", "shirts", "shop", "seven"], answers: ["She", "washes", "shirts", "shop"],
-    hint: "Listen for sh at the beginning or end; six and seven contain only s.", explanation: "She, washes, shirts, and shop contain sh. Replay the script whenever you need it.",
+    hint: "Listen for sh at the beginning or inside a word; six and seven contain only s.", explanation: "She, washes, shirts, and shop contain sh. Replay the script whenever you need it.",
   }),
   task("challenging", 13, {
     skill: "Writing", kind: "text",

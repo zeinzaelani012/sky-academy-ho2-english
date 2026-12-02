@@ -1523,6 +1523,25 @@
   top: 14px;
   right: 14px;
 }
+.academy-modal:has(.content-audit-panel) { width: 900px; padding: 24px; }
+.content-audit-panel { display: flex; flex-direction: column; gap: 12px; }
+.audit-toolbar { display: flex; align-items: center; gap: 18px; }
+.audit-toolbar span { font-size: 14px; font-weight: 800; }
+.audit-counts { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit-counts caption { text-align: left; font-weight: 800; margin-bottom: 8px; }
+.audit-counts th, .audit-counts td { padding: 3px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+.audit-counts thead { background: var(--muted); }
+.audit-filters { display: flex; gap: 8px; }
+.audit-results { height: 260px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); }
+.audit-results:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.audit-finding { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.audit-finding strong { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.audit-finding p { font-size: 13px; margin-top: 4px; }
+.audit-finding code { display: block; font-size: 11px; overflow-wrap: anywhere; margin-top: 4px; }
+.audit-pass strong { color: var(--success); }
+.audit-warning strong { color: var(--foreground); }
+.audit-warning { border-left: 3px solid var(--reward); padding-left: 10px; }
+.audit-fail strong { color: var(--destructive); }
 .settings-content {
   display: flex;
   flex-direction: column;

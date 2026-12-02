@@ -23,7 +23,8 @@ import type { Difficulty } from "./content";
 import { AcademyModal, Stars, StoryPanel } from "./shared";
 import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
-import { vocabulary } from "./vocabulary";
+import { chapterOne } from "./chapter-content/manifest";
+const { vocabulary } = chapterOne;
 import { TimetablePlay } from "./timetable-trails";
 import { SoundSonar } from "./sound-sonar";
 import { RolePlaySpotlight } from "./role-play-spotlight";
@@ -42,12 +43,12 @@ import {
   type StageTask,
 } from "./stages";
 import {
-  emptyStageSession,
   scorePoints,
   starsForPercent,
   type StageSession,
   type TaskOutcome,
   type WritingDraft,
+  type TrailCheckpoint,
 } from "./state";
 import { powerUps as powerUpCatalog, type PowerUpId, type RewardState } from "./rewards";
 import { PowerIcon } from "./reward-views";
@@ -162,7 +163,8 @@ export function StageEngine({
   const isSpeaking = stage.mechanic === "role-play-spotlight";
   const isPhonics = stage.mechanic === "phonics-cliffs";
   const isWriting = stage.mechanic === "writing-workshop";
-  const hasSession = isPhonics || isWriting;
+  const hasSession = true;
+  const trailCheckpoint = useRef<TrailCheckpoint | undefined>(undefined);
   const speech = useSpeech(voiceURI, speechVolume);
   const isEvidence = stage.mechanic === "evidence-explorer";
   const isTrail = stage.mechanic === "timetable-trails";
@@ -211,15 +213,15 @@ export function StageEngine({
   };
   const persist = (current: number, nextOutcomes: TaskOutcome[], elapsedValue = elapsed()) => {
     if (!hasSession) return;
-    const completed = tasks.flatMap((_, i) =>
-      nextOutcomes[i] ? [stageActivityId(stage.id, i)] : [],
-    );
+    const locks = isTrail ? trailCheckpoint.current?.locks.flat() : undefined;
+    const completed = tasks.flatMap((_, i) => (locks ? locks[i] : nextOutcomes[i]) ? [stageActivityId(stage.id, i)] : []);
     onSession({
       current,
       completed,
       outcomes: [...nextOutcomes],
       elapsed: Math.max(0, Math.round(elapsedValue)),
       drafts: session?.drafts ?? {},
+      ...(trailCheckpoint.current ? { trail: trailCheckpoint.current } : {}),
     });
   };
   const start = (fresh: boolean) => {
@@ -227,7 +229,7 @@ export function StageEngine({
     const savedCompleted = saved?.completed ?? [];
     const canResume = Boolean(
       saved &&
-      savedCompleted.length < tasks.length &&
+      (savedCompleted.length < tasks.length || firstCompletion) &&
       (saved.current > 0 ||
         savedCompleted.length > 0 ||
         saved.elapsed > 0 ||
@@ -246,7 +248,8 @@ export function StageEngine({
     setIndex(resumedIndex);
     setOutcomes(resumedOutcomes);
     setTrailScore([]);
-    setSpeakingScores([]);
+    setSpeakingScores(isSpeaking ? resumedOutcomes.map(o => o === 'first' ? 3 : o === 'retry' ? 2 : 0) : []);
+    trailCheckpoint.current = canResume ? saved?.trail : undefined;
     setAttempt((a) => a + 1);
     setReviewing(false);
     resetTask();
@@ -262,7 +265,17 @@ export function StageEngine({
         outcomes: resumedOutcomes,
         elapsed: canResume ? (saved?.elapsed ?? 0) : 0,
         drafts: session?.drafts ?? {},
+        ...(trailCheckpoint.current ? { trail: trailCheckpoint.current } : {}),
       });
+    if (canResume && savedCompleted.length === tasks.length && firstCompletion) {
+      const time = saved?.elapsed ?? 0;
+      runningSince.current = null;
+      setFinalTime(time);
+      const points = isSpeaking ? resumedOutcomes.reduce((sum, o) => sum + (o === 'first' ? 3 : o === 'retry' ? 2 : 0), 0) : scorePoints(resumedOutcomes);
+      onComplete(points, isSpeaking ? 30 : tasks.length, time, resumedOutcomes);
+      setPhase('closing');
+      return;
+    }
     setPhase("play");
   };
   const begin = () => start(false);
@@ -276,10 +289,13 @@ export function StageEngine({
     persist(index, outcomes, elapsedBefore.current);
   };
   const markCorrect = () => {
+    if (outcomes[index]) return;
     const outcome: TaskOutcome = shieldUsed || featherCredit || tries === 0 ? "first" : "retry";
     classroomAudio.effect("correct");
     setStatus("correct");
-    setOutcomes((current) => [...current, outcome]);
+    const updated = [...outcomes, outcome];
+    setOutcomes(updated);
+    persist(index, updated);
     if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
   };
   const markWrong = (message = "") => {
@@ -337,12 +353,14 @@ export function StageEngine({
     if (!isEvidence) setChosen(null);
   };
   const reveal = () => {
-    if (!task) return;
+    if (!task || outcomes[index]) return;
     setChosen(task.answer);
     if (task.evidence) setEvidence(task.evidence);
     if (task.kind === "note") setNote(task.answer);
     setStatus("revealed");
-    setOutcomes((o) => [...o, "revealed"]);
+    const updated: TaskOutcome[] = [...outcomes, 'revealed'];
+    setOutcomes(updated);
+    persist(index, updated);
   };
   const recordOutcome = (outcome: TaskOutcome) => {
     classroomAudio.effect("task");
@@ -379,7 +397,7 @@ export function StageEngine({
     setPhase("closing");
   };
   const teacherComplete = () => {
-    if (!teacherMode || !hasSession || reviewing) return;
+    if (!teacherMode || !(isPhonics || isWriting) || reviewing) return;
     if (!outcomes[index]) {
       const nextOutcomes = [...outcomes];
       nextOutcomes[index] = "revealed";
@@ -398,12 +416,20 @@ export function StageEngine({
     classroomAudio.effect(rating ? "correct" : "incorrect");
     const scores = [...speakingScores, rating];
     setSpeakingScores(scores);
+    const nextOutcomes = scores.map((score): TaskOutcome => score === 3 ? 'first' : score === 2 ? 'retry' : 'revealed');
+    setOutcomes(nextOutcomes);
+    persist(Math.min(index + 1, tasks.length - 1), nextOutcomes);
     if (index < tasks.length - 1) {
       setIndex((i) => i + 1);
       return;
     }
-    pause(true);
+    if (runningSince.current !== null) {
+      elapsedBefore.current += Date.now() - runningSince.current;
+      runningSince.current = null;
+    }
+    setPaused(true);
     const time = elapsedBefore.current;
+    persist(index, nextOutcomes, time);
     setFinalTime(time);
     onComplete(
       scores.reduce((sum, n) => sum + n, 0),
@@ -807,7 +833,7 @@ export function StageEngine({
             <KeyRound /> Answer key
           </Button>
         )}
-        {teacherMode && hasSession && !reviewing && (
+        {teacherMode && (isPhonics || isWriting) && !reviewing && (
           <Button
             variant="teacher"
             size="sm"
@@ -927,6 +953,13 @@ export function StageEngine({
           registerCompass={(handler) => { childCompass.current = handler; }}
           onScore={setTrailScore}
           onDone={finish}
+          checkpoint={trailCheckpoint.current}
+          onCheckpoint={(checkpoint) => {
+            trailCheckpoint.current = checkpoint;
+            const resolved = checkpoint.locks.flat().filter((o): o is TaskOutcome => o !== null);
+            setOutcomes(resolved);
+            persist(0, resolved);
+          }}
         />
       ) : isEvidence && letter ? (
         <div className="se-evidence">

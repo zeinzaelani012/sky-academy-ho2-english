@@ -40,3 +40,7 @@ Phase 11 uses one classroom audio manager; no external audio, microphone, record
 - Additional live checks covered Teacher Settings → Audio Settings, leaving a script mid-play, changing tasks while speech is active, page-hidden silence, and predictable manual resume without altering boss HP.
 - Native headless Chromium exposes Web Speech and Web Audio here but reports **zero English voices**; its fallback text and usable answer controls were verified. US/GB/AU picker and speech callback checks used controlled browser voice stubs, not claimed installed voices.
 - Audible pronunciation, music comfort, isolated sound modelling and physical printer output require a classroom-device check. Browser TTS whole-word models are not guaranteed isolated-phoneme models. Safari, Firefox and device-specific voices were not tested.
+
+## Chapter 1 Content & QA Report
+
+Phase 12 report: [Chapter 1 Content & QA Report](./CHAPTER_1_QA.md). Teacher Mode → Content Audit → Run Content Audit shows local task totals and specific Pass, Warning, and Fail findings without changing any student record.

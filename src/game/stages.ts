@@ -369,7 +369,7 @@ const supplyBeach: StageDefinition = {
         "Supply functions",
       ],
       [
-        "I need a pen, not a pencil, for permanent writing.",
+        "I need a tool for permanent writing, not erasable grey marks.",
         "pen",
         ["pencil", "colored-pencils", "eraser"],
         "Permanent writing cannot be erased.",

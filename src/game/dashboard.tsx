@@ -2,6 +2,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ClipboardCheck,
   Compass,
   Download,
   Leaf,
@@ -21,7 +22,9 @@ import { Button } from "@/components/ui/button";
 import { chapterMap } from "./illustrations";
 import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
-import { difficulties, lessons, type Difficulty } from "./content";
+import type { Difficulty } from "./content";
+import { chapterOne, chapterLessons as lessons } from "./chapter-content/manifest";
+const { difficulties } = chapterOne;
 import { activeProfile, type AppState, type AvatarId } from "./profiles";
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
@@ -65,6 +68,7 @@ export function TeacherDashboard({
   onEpilogue,
   onPreviewEpilogue,
   onPreviewAssessment,
+  onContentAudit,
 }: {
   app: AppState;
   state: GameState;
@@ -84,6 +88,7 @@ export function TeacherDashboard({
   onEpilogue: () => void;
   onPreviewEpilogue: () => void;
   onPreviewAssessment: () => void;
+  onContentAudit: () => void;
 }) {
   const student = activeProfile(app);
   const complete = Object.keys(state.scores).length;
@@ -294,6 +299,7 @@ export function TeacherDashboard({
               Teacher controls active
             </span>
             <div>
+              <Button variant="teacher" size="sm" onClick={onContentAudit}><ClipboardCheck size={13} /> Content Audit</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewEpilogue}>Preview Epilogue</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewAssessment}>Demonstrate Can-Do</Button>
               <Button variant="teacher" size="sm" onClick={() => onTeacherAction("stages")}>

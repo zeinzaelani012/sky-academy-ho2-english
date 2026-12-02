@@ -12,7 +12,9 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { canDoStatements, difficulties, lessons } from "./content";
+import { canDoStatements } from "./content";
+import { chapterOne, chapterLessons as lessons } from "./chapter-content/manifest";
+const { difficulties } = chapterOne;
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { Stars, StatusMark } from "./shared";
 import { ProfileAvatar } from "./dashboard";
@@ -245,9 +247,6 @@ export function LearningMenu({
       <div className="learning-footer">
         <span>
           <School size={16} /> Sky Academy · My Classes
-        </span>
-        <span className="coming-later" aria-disabled="true">
-          Chapter 2 — coming later <LockKeyhole size={13} />
         </span>
       </div>
     </section>

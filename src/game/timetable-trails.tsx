@@ -5,7 +5,7 @@ import { AcademyModal } from "./shared";
 import { shuffled, type TrailPath } from "./stages";
 import { PronounceButton, type useSpeech } from "./speech";
 import { classroomAudio } from "./audio-manager";
-import type { TaskOutcome } from "./state";
+import type { TaskOutcome, TrailCheckpoint } from "./state";
 
 type Slots = (string | null)[];
 type Locks = (TaskOutcome | null)[];
@@ -23,6 +23,8 @@ export function TimetablePlay({
   onScore,
   onDone,
   speech,
+  checkpoint,
+  onCheckpoint,
 }: {
   paths: [TrailPath, TrailPath];
   paused: boolean;
@@ -32,11 +34,13 @@ export function TimetablePlay({
   onScore: (outcomes: TaskOutcome[]) => void;
   onDone: (outcomes: TaskOutcome[]) => void;
   speech?: ReturnType<typeof useSpeech>;
+  checkpoint?: TrailCheckpoint | undefined;
+  onCheckpoint?: (checkpoint: TrailCheckpoint) => void;
 }) {
-  const [active, setActive] = useState(0);
-  const [placed, setPlaced] = useState<Slots[]>(() => paths.map(() => Array(5).fill(null)));
-  const [locks, setLocks] = useState<Locks[]>(() => paths.map(() => Array(5).fill(null)));
-  const [checks, setChecks] = useState([0, 0]);
+  const [active, setActive] = useState(checkpoint?.active ?? 0);
+  const [placed, setPlaced] = useState<Slots[]>(() => checkpoint?.placed ?? paths.map(() => Array(5).fill(null)));
+  const [locks, setLocks] = useState<Locks[]>(() => checkpoint?.locks ?? paths.map(() => Array(5).fill(null)));
+  const [checks, setChecks] = useState(checkpoint?.checks ?? [0, 0]);
   const [feedback, setFeedback] = useState<string[][]>([[], []]);
   const [picked, setPicked] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -54,6 +58,11 @@ export function TimetablePlay({
     onScore(flat.filter((l): l is TaskOutcome => l !== null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locks]);
+  useEffect(() => {
+    onCheckpoint?.({ active, placed, locks, checks });
+    // Only owned play-state changes persist; callback identity must not cause a save loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, placed, locks, checks]);
 
   const update = <T,>(list: T[][], i: number, row: T[]) => list.map((r, j) => (j === i ? row : r));
   useEffect(() => {

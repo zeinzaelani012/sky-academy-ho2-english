@@ -145,8 +145,8 @@ const recordSchema = z.object({
   attempts: count.default(0),
 });
 const scoreKey = z.string().regex(/^[1-8]$/);
-const sessionKey = z.string().regex(/^[78]$/);
-const activityKey = z.string().regex(/^[78]-(?:[1-9]|10)$/);
+const sessionKey = z.string().regex(/^[1-8]$/);
+const activityKey = z.string().regex(/^[1-8]-(?:[1-9]|10)$/);
 const timestamp = z.number().int().min(0).max(4102444800000);
 const rubricSchema = z.object({
   taskCompletion: z.number().int().min(0).max(3).default(0),
@@ -176,6 +176,12 @@ const sessionSchema = z.object({
     .default([]),
   elapsed: z.number().min(0).max(31536000000).default(0),
   drafts: z.record(z.string().regex(/^8-(?:[1-9]|10)$/), draftSchema).default({}),
+  trail: z.object({
+    active: z.number().int().min(0).max(1),
+    placed: z.array(z.array(z.string().max(100).nullable()).length(5)).length(2),
+    locks: z.array(z.array(z.enum(['first', 'retry', 'revealed']).nullable()).length(5)).length(2),
+    checks: z.array(z.number().int().min(0).max(100000)).length(2),
+  }).optional(),
 });
 const inventorySchema = z.object({
   compass: count.default(3),

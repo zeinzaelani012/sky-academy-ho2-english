@@ -24,6 +24,7 @@ import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { bossMapStatus } from "./boss-progress";
+import { epilogueStatus } from "./chapter";
 import { Stars } from "./shared";
 import { ProfileAvatar } from "./dashboard";
 import type { AvatarId } from "./profiles";
@@ -50,6 +51,7 @@ export function ClassroomMap({
   onLearning,
   onSettings,
   onAssessment,
+  onEpilogue,
 }: {
   state: GameState;
   dashboard: boolean;
@@ -63,6 +65,7 @@ export function ClassroomMap({
   onLearning: (tab?: string) => void;
   onSettings: () => void;
   onAssessment: () => void;
+  onEpilogue: () => void;
 }) {
   const complete = Object.keys(state.scores).length;
   return (
@@ -257,7 +260,7 @@ export function ClassroomMap({
                 ? "All learning islands explored — celebration saved!"
                 : `Island ${Math.min(complete + 1, 8)} is ready to explore`}
             </span>
-            <span className="sample-label">Eight fully authored learning islands</span>
+<Button variant="outline" size="sm" disabled={!state.bossComplete} onClick={onEpilogue}><BookOpen /> Epilogue · {epilogueStatus(state)} <ArrowRight /></Button>
           </div>
         )}
       </section>

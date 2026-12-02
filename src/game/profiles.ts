@@ -8,6 +8,7 @@ import {
   type Progress,
 } from "./state";
 import { freshRewards, mergeRewards } from "./rewards";
+import { chapterSchema, mergeChapter } from "./chapter";
 export const SCHEMA_VERSION = 2;
 export const avatarIds = ["team", "amina", "yusuf", "mei", "leo"] as const;
 export type AvatarId = (typeof avatarIds)[number];
@@ -284,6 +285,7 @@ const progressSchema = z
     bossComplete: z.boolean().default(false),
     bossRecord: recordSchema.prefault({}),
     bossSession: bossSessionSchema.nullable().default(null),
+    chapter: chapterSchema.prefault({}),
     epilogueSeen: z.boolean().default(false),
     assessment: z
       .record(z.string().regex(/^[0-3]$/), z.enum(["Not yet", "With help", "Confident"]))
@@ -291,6 +293,14 @@ const progressSchema = z
     unlockAll: z.boolean().default(false),
     unlockBoss: z.boolean().default(false),
     rewards: rewardSchema.prefault(freshRewards()),
+  })
+  .superRefine((p, ctx) => {
+    if (!p.bossComplete && (p.chapter.viewedAt !== null || p.chapter.history.length || p.chapter.resume !== null))
+      ctx.addIssue({ code: "custom", message: "Chapter progress requires a saved boss victory." });
+    if (p.chapter.resume === "assessment" && p.chapter.viewedAt === null)
+      ctx.addIssue({ code: "custom", message: "Reflection requires a viewed epilogue." });
+    if (p.chapter.resume === "chapterComplete" && p.chapter.completedAt === null)
+      ctx.addIssue({ code: "custom", message: "Chapter complete requires a submitted reflection." });
   })
   .transform((p) => ({
     ...p,
@@ -312,6 +322,13 @@ const profileSchema = z.object({
       challenging: progressSchema.prefault({}),
     })
     .prefault({}),
+}).superRefine((profile, ctx) => {
+  for (const difficulty of ["easy", "core", "challenging"] as const) {
+    for (const response of profile.progress[difficulty].chapter.history) {
+      if (response.studentId !== profile.id || response.difficulty !== difficulty)
+        ctx.addIssue({ code: "custom", message: "Reflection belongs to a different student or difficulty." });
+    }
+  }
 });
 const appSchema = z
   .object({
@@ -410,13 +427,16 @@ export function mergeProfiles(
           ...base,
           id: old.id,
           progress: {
-            easy: { ...base.progress.easy, rewards: mergeRewards(old.progress.easy.rewards, p.progress.easy.rewards) },
-            core: { ...base.progress.core, rewards: mergeRewards(old.progress.core.rewards, p.progress.core.rewards) },
-            challenging: { ...base.progress.challenging, rewards: mergeRewards(old.progress.challenging.rewards, p.progress.challenging.rewards) },
+            easy: { ...base.progress.easy, bossComplete: old.progress.easy.bossComplete || p.progress.easy.bossComplete, epilogueSeen: old.progress.easy.epilogueSeen || p.progress.easy.epilogueSeen, chapter: mergeChapter(old.progress.easy.chapter, p.progress.easy.chapter, old.id, "easy"), rewards: mergeRewards(old.progress.easy.rewards, p.progress.easy.rewards) },
+            core: { ...base.progress.core, bossComplete: old.progress.core.bossComplete || p.progress.core.bossComplete, epilogueSeen: old.progress.core.epilogueSeen || p.progress.core.epilogueSeen, chapter: mergeChapter(old.progress.core.chapter, p.progress.core.chapter, old.id, "core"), rewards: mergeRewards(old.progress.core.rewards, p.progress.core.rewards) },
+            challenging: { ...base.progress.challenging, bossComplete: old.progress.challenging.bossComplete || p.progress.challenging.bossComplete, epilogueSeen: old.progress.challenging.epilogueSeen || p.progress.challenging.epilogueSeen, chapter: mergeChapter(old.progress.challenging.chapter, p.progress.challenging.chapter, old.id, "challenging"), rewards: mergeRewards(old.progress.challenging.rewards, p.progress.challenging.rewards) },
           },
         };
       });
-    } else profiles.push({ ...p, id: nextProfileId(profiles) });
+    } else {
+      const id = nextProfileId(profiles);
+      profiles.push({ ...p, id, progress: Object.fromEntries(Object.entries(p.progress).map(([difficulty, progress]) => [difficulty, { ...progress, chapter: { ...progress.chapter, history: progress.chapter.history.map(r => ({ ...r, studentId: id })) } }])) as StudentProfile["progress"] });
+    }
   }
   if (profiles.length > 100)
     throw new Error(

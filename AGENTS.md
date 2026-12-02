@@ -49,6 +49,10 @@ use the editor.
 - Role-play Spotlight accepts teacher rubric ratings only (3/2/0) and saves their total out of 30 through shared stage completion; no microphone, recognition, or automated speech grading is used.
 - Phonics Cliffs owns task-level sound, spelling, sorting, and dictation interactions; audio starts only on button presses through the shared cancellable speech hook.
 - Writing Workshop stores per-profile/difficulty sessions, drafts, original submissions, and teacher reviews; explicit draft writes are authoritative and stale session merges keep the newest `savedAt` copy.
-- Open writing uses advisory surface-feature checks only, never AI or right/wrong grammar grading; Stage 8 records learning completion while the observatory stays disabled until Phase 9.
+- Open writing uses advisory surface-feature checks only, never AI or right/wrong grammar grading; Stage 8 records learning completion independently of boss victory and chapter reflection.
 - Centralize all six power-ups and 14 achievements in `rewards.ts`; idempotent transactions and per-profile/difficulty state govern earning, spending, teacher actions, and backup merging.
 - Muddle Observatory tasks live in `boss-tasks.ts`; pure rules in `boss-progress.ts` own 225 HP, 15-damage counters, two attempts, the Item 12 seal, isolated resumable sessions, and compatible power-up effects, while `boss-battle.tsx` owns presentation and cancellable speech.
+
+- Chapter completion rules and validated data live in `chapter.ts`; normal epilogue/reflection screens persist per-profile/difficulty while teacher demonstrations use session-only copies, preventing previews from awarding completion.
+- Reflection submissions are append-only, reset timestamps invalidate only current completion, and backup Merge unifies submission IDs and keeps newest drafts; this preserves prior responses without changing learning scores.
+- Completion certificates render in a separate print-only body portal with escaped React text and only certificate fields; this excludes classroom controls and private records from printing.

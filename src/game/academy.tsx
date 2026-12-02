@@ -42,7 +42,7 @@ import {
 import { useAcademy, useClassroomMusic } from "./use-academy";
 import { AcademyModal, Stars, StoryPanel } from "./shared";
 import { ClassroomMap } from "./map";
-import { Assessment, LearningMenu } from "./learning";
+import { LearningMenu } from "./learning";
 import { activeProfile, exportBackup } from "./profiles";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
@@ -73,6 +73,9 @@ import {
   type BossSession,
 } from "./boss-progress";
 
+import { Epilogue, CanDoAssessment, ChapterComplete } from "./chapter-views";
+import { chapterFinished, continueDestination, viewEpilogue, chooseConfidence, submitReflection, resetReflection } from "./chapter";
+
 type View =
   | "dashboard"
   | "map"
@@ -85,6 +88,7 @@ type View =
   | "bossBattle"
   | "epilogue"
   | "assessment"
+  | "chapterComplete"
   | "learning"
   | "inventory"
   | "achievements";
@@ -130,6 +134,8 @@ function newBossBattleId(): string {
 export function Academy() {
   const { app, setApp, restoreApp, state, setState, storageError, loadError, ready } = useAcademy();
   const student = activeProfile(app);
+  const chapterContext = useRef("");
+  const [chapterPreview, setChapterPreview] = useState(false);
   const [teacherMode, setTeacherMode] = useState(false);
   const [rewardPreview, setRewardPreview] = useState(false);
   const [celebrationQueue, setCelebrationQueue] = useState<{ id: AchievementId; teacherGranted: boolean }[]>([]);
@@ -151,7 +157,7 @@ export function Academy() {
   const [earnedPower, setEarnedPower] = useState(false);
   const [stageDirty, setStageDirty] = useState(false);
   useClassroomMusic(
-    state.music,
+    state.music && !["epilogue", "assessment", "chapterComplete"].includes(view),
     state.volume,
     view === "bossBattle" && state.bossSession?.status === "in-progress" &&
       bossMoodFor(state.bossSession.hp, state.bossSession.current) === "rage",
@@ -185,17 +191,6 @@ export function Academy() {
   useEffect(() => {
     if (view === "map")
       setState((s) => ({ ...s, rewards: markMapEntered(s.rewards, s.difficulty, Date.now()) }));
-    if (view === "assessment")
-      setState((s) => ({
-        ...s,
-        rewards: markChecklistViewed(
-          s.rewards,
-          s.difficulty,
-          Date.now(),
-          openWritingSubmissions(s.sessions[8]?.drafts),
-          2,
-        ),
-      }));
   }, [view]);
   useEffect(() => {
     if (!ready) return;
@@ -230,12 +225,27 @@ export function Academy() {
       bossBattle: "Observatory Battle",
       epilogue: "Epilogue",
       assessment: "Can-Do Reflection",
+      chapterComplete: "Chapter 1 Complete",
       learning: "Learning Menu",
       inventory: "Inventory",
       achievements: "Achievements",
     };
     document.title = `${titles[view]} | Sky Academy: My Classes`;
   }, [view]);
+  useEffect(() => {
+    if (!ready) return;
+    const context = `${app.activeProfileId}:${state.difficulty}`;
+    if (chapterContext.current !== context) {
+      const first = !chapterContext.current;
+      chapterContext.current = context;
+      setChapterPreview(false);
+      setView(first ? state.chapter.resume ?? "dashboard" : "dashboard");
+      return;
+    }
+    if (chapterPreview) return;
+    const resume = view === "epilogue" || view === "assessment" || view === "chapterComplete" ? view : null;
+    if (state.chapter.resume !== resume) setState(s => ({ ...s, chapter: { ...s.chapter, resume } }));
+  }, [ready, view, app.activeProfileId, state.difficulty, chapterPreview]);
   const skipCelebration = useCallback(() => setCelebrationQueue((queue) => queue.slice(1)), []);
   const difficulty = difficulties.find((d) => d.id === state.difficulty) ?? difficulties[1];
   const lesson = lessons.find((l) => l.id === stageId) ?? lessons[0];
@@ -252,6 +262,26 @@ export function Academy() {
       return;
     }
     setView(next);
+  };
+  const openEpilogue = (preview = false, replay = false) => {
+    if (preview && !teacherMode) return;
+    if (!preview && !state.bossComplete) { setToast("Defeat the Muddle Master at this difficulty to unlock the epilogue."); return; }
+    setChapterPreview(preview);
+    if (replay && !preview) setState(s => viewEpilogue(s, 0, false, Date.now()));
+    setView("epilogue");
+  };
+  const openAssessment = (preview = false) => {
+    if (preview && !teacherMode) return;
+    if (!preview && (!state.bossComplete || state.chapter.viewedAt === null)) { setToast("View the epilogue after restoring the timetable to begin Can-Do reflection."); return; }
+    setChapterPreview(preview);
+    if (!preview) setState(s => ({ ...s, rewards: markChecklistViewed(s.rewards, s.difficulty, Date.now(), openWritingSubmissions(s.sessions[8]?.drafts), 2) }));
+    setView("assessment");
+  };
+  const continueAdventure = () => {
+    const destination = continueDestination(state);
+    setChapterPreview(false);
+    if (destination.stageId !== undefined) setStageId(destination.stageId);
+    setView(destination.view);
   };
   const resetQuestion = () => {
     setSelected(null);
@@ -500,15 +530,18 @@ export function Academy() {
               state={state}
               teacherMode={teacherMode}
               onPanel={openPanel}
-              onStart={() => setView(state.prologueSeen ? "map" : "prologue")}
+              onStart={continueAdventure}
               onLesson={visitLesson}
               onBoss={visitBoss}
               onDifficulty={(id) => setState((s) => ({ ...s, difficulty: id }))}
               onLearning={openLearning}
               onSettings={() => setModal("settings")}
-              onAssessment={() => setView("assessment")}
+              onAssessment={() => openAssessment()}
               onExport={exportClassroom}
               onTeacherAction={teacherAction}
+              onEpilogue={() => openEpilogue()}
+              onPreviewEpilogue={() => openEpilogue(true)}
+              onPreviewAssessment={() => openAssessment(true)}
               onInventory={() => setView("inventory")}
               onAchievements={() => setView("achievements")}
             />
@@ -516,11 +549,12 @@ export function Academy() {
           {view === "map" && (
             <ClassroomMap
               state={state}
+              onEpilogue={() => openEpilogue()}
               dashboard={false}
               studentName={student.name}
               studentAvatar={student.avatar}
               onProfiles={() => openPanel("profiles")}
-              onStart={() => setView(state.prologueSeen ? "map" : "prologue")}
+              onStart={continueAdventure}
               onLesson={visitLesson}
               onBoss={visitBoss}
               onDifficulty={(id) => {
@@ -531,7 +565,7 @@ export function Academy() {
               }}
               onLearning={openLearning}
               onSettings={() => setModal("settings")}
-              onAssessment={() => setView("assessment")}
+              onAssessment={() => openAssessment()}
             />
           )}
           {view === "prologue" && (
@@ -662,6 +696,7 @@ export function Academy() {
               container={stageElement}
               onUpdate={updateBoss}
               onPower={useBossPower}
+              onEpilogue={() => openEpilogue()}
               onRetry={startBoss}
               onExit={() => setView("map")}
               onRequestTeacher={() => openPanel("pin")}
@@ -810,30 +845,8 @@ export function Academy() {
               <span className="sample-label">{completed}/8 learning islands explored</span>
             </section>
           )}
-          {view === "epilogue" && (
-            <StoryPanel
-              art={narrativeArt.epilogue}
-              eyebrow="EPILOGUE · THE SKY IS ONLY THE BEGINNING"
-              title="Look how far we’ve come."
-              action="Our can-do reflection"
-              onAction={() => setView("assessment")}
-              onBack={() => setView("map")}
-            >
-              <p>
-                The academy is restored! The classmates share a halal picnic of fruit, vegetable
-                sandwiches, and juice at sunset, and proudly present their balanced class schedule.
-              </p>
-              <p>
-                “We all brought something different,” says Mei. “And we learned so much together!”
-              </p>
-              <div className="story-callout">
-                <Trophy size={25} />
-                <span>
-                  Your team explored {completed} islands and completed the observatory challenge.
-                </span>
-              </div>
-              <p>Take a moment to celebrate what your class can do now.</p>
-            </StoryPanel>
+          {view === "epilogue" && (state.bossComplete || (chapterPreview && teacherMode)) && (
+            <Epilogue key={`${student.id}-${state.difficulty}-${chapterPreview}`} state={state} studentName={student.name} preview={chapterPreview && teacherMode} onBack={() => { setChapterPreview(false); setView("map"); }} onPanel={(panel, conclusion) => setState(s => viewEpilogue(s, panel, conclusion, Date.now(), chapterPreview))} onReflection={() => openAssessment(chapterPreview)} />
           )}
           {view === "inventory" && (
             <InventoryView
@@ -859,28 +872,21 @@ export function Academy() {
               onBack={() => setView("dashboard")}
               onLesson={visitLesson}
               onBoss={visitBoss}
-              onAssessment={() => setView("assessment")}
+              onAssessment={() => openAssessment()}
               onAchievements={() => setView("achievements")}
               onPrologue={() => setView("prologue")}
-              onEpilogue={() => {
-                setState((s) => ({ ...s, epilogueSeen: true }));
-                setView("epilogue");
-              }}
+              onEpilogue={() => openEpilogue()}
             />
           )}
-          {view === "assessment" && (
-            <Assessment
-              state={state}
-              onChoose={(id, value) =>
-                setState((s) => ({ ...s, assessment: { ...s.assessment, [id]: value } }))
-              }
-              onFinish={() => {
-                setToast("Your class reflection is saved. Wonderful work together!");
-                setView("dashboard");
-              }}
-              onBack={() => setView("dashboard")}
-            />
+          {view === "assessment" && ((state.bossComplete && state.chapter.viewedAt !== null) || (chapterPreview && teacherMode)) && (
+            <CanDoAssessment key={`${student.id}-${state.difficulty}-${chapterPreview}`} state={state} studentName={student.name} preview={chapterPreview && teacherMode} teacherMode={teacherMode} container={stageElement} onBack={() => { setChapterPreview(false); setView("dashboard"); }} onChoose={(index, rating) => setState(s => chooseConfidence(s, index, rating, Date.now(), chapterPreview))} onSubmit={() => {
+              if (chapterPreview) return;
+              const now = Date.now();
+              setState(s => submitReflection(s, student.id, now, `reflection-${student.id}-${s.difficulty}-${now}-${Math.random().toString(36).slice(2)}`));
+              setView("chapterComplete");
+            }} onReset={() => { if (teacherMode && !chapterPreview) setState(s => resetReflection(s, Date.now())); }} />
           )}
+          {view === "chapterComplete" && chapterFinished(state) && <ChapterComplete state={state} studentName={student.name} onDashboard={() => setView("dashboard")} onReview={() => openAssessment()} onEpilogue={() => openEpilogue(false, true)} onExport={exportClassroom} />}
         </main>
         <footer className="stage-footer">
           <nav aria-label="Main navigation">

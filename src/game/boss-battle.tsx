@@ -222,6 +222,7 @@ export function BossBattle({
   onRetry,
   onExit,
   onRequestTeacher,
+  onEpilogue,
 }: {
   difficulty: Difficulty;
   session: BossSession;
@@ -237,6 +238,7 @@ export function BossBattle({
   onRetry: () => void;
   onExit: () => void;
   onRequestTeacher: () => void;
+  onEpilogue: () => void;
 }) {
   const task = bossTasks[difficulty][session.current] ?? bossTasks[difficulty][0]!;
   const item = currentBossItem(session);
@@ -306,7 +308,7 @@ export function BossBattle({
   if (session.status === "victory") return (
     <section className="boss-end boss-victory">
       <div className="boss-end-art"><ArtImage art={bossArt.low} eager className="boss-retreat" /><div className="repair-timetable" aria-label="Timetable repairing itself"><span>9:00 · English</span><span>12:00 · Friday break</span><span>1:00 · Art</span></div></div>
-      <div className="boss-end-copy"><span className="eyebrow">MUDDLE OBSERVATORY · VICTORY</span><Trophy size={52} /><h1>The Chapter 1 timetable is restored!</h1><p>Every gear is glowing in the right order. The Muddle Master retreats with a grateful wave, ready to organise his satchel.</p><div className="boss-result-stats"><span><strong>0 HP</strong> timetable restored</span><span><strong>{counters}</strong> successful counters</span><span><strong>{level?.level}</strong> completed</span></div><p className="boss-saved-note"><Check /> Victory is saved for this student and difficulty.</p><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="adventure" onClick={onRetry}><RotateCcw /> Replay Battle</Button></div></div>
+      <div className="boss-end-copy"><span className="eyebrow">MUDDLE OBSERVATORY · VICTORY</span><Trophy size={52} /><h1>The Chapter 1 timetable is restored!</h1><p>Every gear is glowing in the right order. The Muddle Master retreats with a grateful wave, ready to organise his satchel.</p><div className="boss-result-stats"><span><strong>0 HP</strong> timetable restored</span><span><strong>{counters}</strong> successful counters</span><span><strong>{level?.level}</strong> completed</span></div><p className="boss-saved-note"><Check /> Victory is saved for this student and difficulty.</p><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="outline" onClick={onRetry}><RotateCcw /> Replay Battle</Button><Button variant="adventure" onClick={onEpilogue}>Continue to Epilogue <ArrowRight /></Button></div></div>
     </section>
   );
 

@@ -5197,3 +5197,101 @@
   .repair-timetable span,
   .boss-retreat { animation: none; }
 }
+
+/* Chapter 1 conclusion: all geometry stays inside the shared 1440 × 810 stage. */
+.chapter-epilogue { height: 100%; display: grid; grid-template-columns: 54% 46%; }
+.epilogue-art { position: relative; overflow: hidden; background: var(--sky); }
+.epilogue-art > img { width: 100%; height: 100%; object-fit: cover; transition: object-position 600ms ease; }
+.epilogue-camera-0 .epilogue-art > img { object-position: 35% center; }
+.epilogue-camera-1 .epilogue-art > img { object-position: 55% center; }
+.epilogue-camera-2 .epilogue-art > img { object-position: 70% center; }
+.epilogue-camera-3 .epilogue-art > img { object-position: 45% center; }
+.epilogue-art > span { position: absolute; bottom: 28px; left: 28px; background: var(--veil); padding: 10px 16px; border-radius: 6px; font-weight: 800; }
+.epilogue-copy { padding: 26px 28px; display: flex; flex-direction: column; min-width: 0; }
+.chapter-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.epilogue-copy h1 { font-family: var(--font-display); font-size: 30px; margin: 12px 0; }
+.epilogue-story { font-size: 18px; line-height: 1.5; margin-bottom: 14px; }
+.epilogue-copy > button { align-self: flex-start; }
+.chapter-audio-note { font-size: 11px; min-height: 16px; }
+.chapter-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.chapter-actions > span { margin-right: auto; font-size: 12px; }
+.epilogue-copy > .chapter-actions { margin-top: auto; padding-top: 10px; }
+.epilogue-copy > .chapter-actions + .chapter-actions { margin-top: 0; }
+.restored-poster { background: var(--reward-soft); border: 1px solid var(--reward); border-radius: 6px; padding: 12px 16px; font-size: 12px; }
+.restored-poster h2 { font-size: 20px; margin: 2px 0; }
+.restored-poster small { float: right; }
+.poster-supplies { display: flex; gap: 16px; margin: 7px 0; }
+.poster-supplies figure { display: flex; gap: 5px; align-items: center; }
+.poster-supplies img { width: 38px; height: 38px; object-fit: cover; border-radius: 4px; }
+.restored-poster table { width: 100%; text-align: left; font-size: 11px; border-collapse: collapse; }
+.restored-poster caption { text-align: left; font-weight: 800; }
+.restored-poster th { width: 48px; }
+.restored-poster td, .restored-poster th { border-bottom: 1px solid var(--border); padding: 2px 0; }
+.poster-writing { margin-top: 6px; overflow-wrap: anywhere; }
+.chapter-reflection { padding: 20px 34px; height: 100%; display: flex; flex-direction: column; }
+.chapter-reflection h1 { font-size: 30px; font-family: var(--font-display); }
+.chapter-reflection > p { font-size: 14px; margin: 8px 0 12px; }
+.reflection-goals { display: grid; gap: 8px; }
+.reflection-goal { border: 0; border-bottom: 1px solid var(--border); padding-bottom: 8px; min-width: 0; }
+.reflection-goal legend { font-size: 15px; font-weight: 800; }
+.reflection-goal legend > span { color: var(--primary); }
+.reflection-example { display: flex; align-items: center; justify-content: space-between; height: 25px; font-size: 12px; color: var(--muted-foreground); }
+.reflection-example button { height: 25px; width: 28px; }
+.confidence-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.confidence-options label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); padding: 5px 9px; cursor: pointer; font-size: 12px; }
+.confidence-options label:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.confidence-options input { accent-color: var(--primary); }
+.confidence-options label > span { display: flex; align-items: center; gap: 7px; }
+.confidence-options .stars svg { width: 13px; height: 13px; }
+.confidence-selected { border-color: var(--primary) !important; background: var(--accent) !important; }
+.reflection-review-rating { display: flex; align-items: center; gap: 14px; height: 32px; }
+.chapter-reflection > .chapter-actions { margin-top: auto; }
+.chapter-reflection > .chapter-actions + .chapter-actions { margin-top: 10px; }
+.reflection-history { max-height: 410px; overflow: auto; }
+.reflection-history article { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.reflection-history p { font-size: 13px; margin: 7px 0; }
+.dashboard-epilogue { min-height: 28px; height: 28px; margin-top: 6px; font-size: 11px; }
+.chapter-complete { height: 100%; padding: 20px 28px; display: flex; flex-direction: column; gap: 12px; }
+.completion-banner { position: relative; height: 155px; flex-shrink: 0; overflow: hidden; border-radius: 6px; display: flex; align-items: center; padding: 22px; }
+.completion-banner > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; }
+.completion-banner > div { position: relative; background: var(--veil); padding: 14px 20px; border-radius: 4px; }
+.completion-banner h1 { font-size: 31px; font-family: var(--font-display); }
+.completion-banner > svg { position: relative; margin-left: auto; color: var(--reward); width: 66px; height: 66px; }
+.completion-details { display: grid; grid-template-columns: 1fr 1fr; gap: 35px; }
+.completion-details h2 { font-size: 18px; margin-bottom: 8px; }
+.completion-islands { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.completion-islands > div { padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.completion-islands > div > span { display: flex; align-items: center; gap: 5px; }
+.completion-islands svg { width: 15px; height: 15px; }
+.completion-dates { margin-top: 14px; font-size: 13px; line-height: 1.6; }
+.completion-dates > svg { display: inline; width: 16px; color: var(--success); }
+.completion-confidence p { font-size: 13px; border-bottom: 1px solid var(--border); padding: 6px 0; }
+.completion-confidence strong { display: block; font-size: 12px; color: var(--primary); }
+.completion-achievements { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 11px; max-height: 62px; overflow: auto; }
+.completion-achievements svg { width: 18px; color: var(--reward); }
+.chapter-complete > p { font-size: 13px; color: var(--success); }
+.chapter-complete > .chapter-actions { margin-top: auto; }
+.chapter-complete .chapter-actions button { font-size: 12px; }
+.certificate-print-root { position: fixed; inset: 0; z-index: 200; background: var(--overlay); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; overflow: auto; }
+.certificate-paper { width: min(700px, 85vw); text-align: center; background: var(--card); color: var(--foreground); border: 5px double var(--reward); padding: 18px; }
+.certificate-paper > img { width: 100%; height: 90px; object-fit: cover; }
+.certificate-paper h1 { font-size: 21px; margin: 12px 0; font-family: var(--font-display); }
+.certificate-paper h2 { font-size: 30px; margin: 8px 0; overflow-wrap: anywhere; }
+.certificate-paper > p { font-size: 14px; margin: 5px 0; }
+.certificate-emblem { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+.certificate-emblem img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; }
+.certificate-controls { background: var(--card); padding: 8px 14px; max-width: 700px; text-align: center; border-radius: 4px; }
+.certificate-controls p { font-size: 12px; margin-bottom: 8px; }
+.certificate-controls button { margin: 0 5px; }
+@media (prefers-reduced-motion: reduce) { .epilogue-art > img { transition: none; } }
+@media print {
+  html:has(.certificate-print-root) { background: var(--card) !important; }
+  body:has(.certificate-print-root) > :not(.certificate-print-root) { display: none !important; }
+  body:has(.certificate-print-root) { overflow: visible !important; height: auto !important; }
+  .certificate-print-root { position: static; display: block; padding: 0; background: var(--card); overflow: visible; }
+  .certificate-paper { width: 100%; max-width: 900px; margin: 0 auto; break-inside: avoid; padding: 35px; }
+  .certificate-paper > img { height: 180px; }
+  .certificate-paper h1 { font-size: 28px; }
+  .certificate-paper h2 { font-size: 40px; }
+  .certificate-controls { display: none !important; }
+}

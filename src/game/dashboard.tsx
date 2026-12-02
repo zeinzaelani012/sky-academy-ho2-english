@@ -26,6 +26,7 @@ import { activeProfile, type AppState, type AvatarId } from "./profiles";
 import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
 import { PowerIcon } from "./reward-views";
+import { epilogueStatus, latestReflection } from "./chapter";
 import { Stars } from "./shared";
 export function ProfileAvatar({ avatar, small = false }: { avatar: AvatarId; small?: boolean }) {
   return (
@@ -61,6 +62,9 @@ export function TeacherDashboard({
   onTeacherAction,
   onInventory,
   onAchievements,
+  onEpilogue,
+  onPreviewEpilogue,
+  onPreviewAssessment,
 }: {
   app: AppState;
   state: GameState;
@@ -77,11 +81,14 @@ export function TeacherDashboard({
   onTeacherAction: (action: "stages" | "boss" | "powers" | "exit") => void;
   onInventory: () => void;
   onAchievements: () => void;
+  onEpilogue: () => void;
+  onPreviewEpilogue: () => void;
+  onPreviewAssessment: () => void;
 }) {
   const student = activeProfile(app);
   const complete = Object.keys(state.scores).length;
-  const confidence = Object.values(state.assessment);
-  const confident = confidence.filter((v) => v === "Confident").length;
+  const reflection = latestReflection(state.chapter);
+  const confidence = state.chapter.draft.filter(v => v !== null);
   return (
     <section className="teacher-dashboard">
       <aside className="teacher-left">
@@ -279,6 +286,7 @@ export function TeacherDashboard({
           </span>
           {state.bossComplete ? <Check /> : <LockKeyhole />}
         </Button>
+        <Button variant="outline" className="dashboard-epilogue" disabled={!state.bossComplete} onClick={onEpilogue}><BookOpen /> Epilogue · {epilogueStatus(state)}</Button>
         {teacherMode && (
           <div className="teacher-tools">
             <span className="teacher-badge">
@@ -286,6 +294,8 @@ export function TeacherDashboard({
               Teacher controls active
             </span>
             <div>
+              <Button variant="teacher" size="sm" onClick={onPreviewEpilogue}>Preview Epilogue</Button>
+              <Button variant="teacher" size="sm" onClick={onPreviewAssessment}>Demonstrate Can-Do</Button>
               <Button variant="teacher" size="sm" onClick={() => onTeacherAction("stages")}>
                 {state.unlockAll ? "Restore stage locks" : "Unlock all stages"}
               </Button>
@@ -356,15 +366,9 @@ export function TeacherDashboard({
             </Button>
           </div>
           <p>
-            {confidence.length
-              ? `${confident} confident · ${confidence.filter((v) => v === "With help").length} with help · ${confidence.filter((v) => v === "Not yet").length} not yet`
-              : "No reflection yet"}
+            {reflection ? "Reflection submitted" : confidence.length ? "Reflection in progress" : "No reflection yet"}
           </p>
-          <span>
-            {confidence.length
-              ? `${confidence.length}/4 answers saved for this difficulty`
-              : "A little reflection after a big adventure."}
-          </span>
+          <span>{confidence.length}/5 choices saved for this difficulty</span>
         </div>
         <div className="dashboard-backups">
           <h2>Classroom backup</h2>

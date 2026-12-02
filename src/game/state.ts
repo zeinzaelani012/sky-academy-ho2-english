@@ -1,3 +1,4 @@
+import { freshChapter, type ChapterProgress } from "./chapter";
 import type { Difficulty } from "./content";
 import type { BossSession } from "./boss-progress";
 import {
@@ -65,6 +66,7 @@ export interface Progress {
   bossComplete: boolean;
   bossRecord: StageRecord;
   bossSession: BossSession | null;
+  chapter: ChapterProgress;
   epilogueSeen: boolean;
   assessment: Record<number, string>;
   unlockAll: boolean;
@@ -91,6 +93,7 @@ export function freshProgress(): Progress {
     bossComplete: false,
     bossRecord: { bestScore: 0, bestTime: null, attempts: 0 },
     bossSession: null,
+    chapter: freshChapter(),
     epilogueSeen: false,
     assessment: {},
     unlockAll: false,

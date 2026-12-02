@@ -733,7 +733,7 @@ export const writingWorkshop: StageDefinition = {
   ],
   closing: [
     "The class book is whole again, filled with your own sentences about classes, supplies, and schedules. Every learning island is complete!",
-    "Chapter 1’s learning stages are ready to celebrate. The Muddle Observatory challenge will arrive in Phase 9; your completion is safely saved.",
+    "Chapter 1’s learning stages are ready to celebrate. Muddle Observatory is now available for this student and difficulty; your completion is safely saved.",
   ],
   par,
   tasks: writingTasks,

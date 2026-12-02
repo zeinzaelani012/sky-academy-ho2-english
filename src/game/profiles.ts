@@ -243,6 +243,31 @@ const rewardSchema = z.object({
   checklistViewed: z.boolean().default(false),
   stageOutcomes: z.record(scoreKey, z.array(z.enum(["first", "retry", "revealed"])).max(10)).default({}),
 });
+const bossItemSchema = z.object({
+  attempts: z.number().int().min(0).max(2).default(0),
+  resolved: z.boolean().default(false),
+  success: z.boolean().default(false),
+  exhausted: z.boolean().default(false),
+  teacherAssisted: z.boolean().default(false),
+  answerRevealed: z.boolean().default(false),
+  shieldArmed: z.boolean().default(false),
+  speakingPoints: z.union([z.literal(0), z.literal(2), z.literal(3), z.null()]).default(null),
+  powerUps: z.array(powerUpIdSchema).max(6).refine((items) => new Set(items).size === items.length).default([]),
+  optionOrder: z.array(z.string().min(1).max(500)).max(12).default([]),
+});
+const bossSessionSchema = z.object({
+  version: z.literal(1),
+  battleId: z.string().min(1).max(100),
+  difficulty: z.enum(["easy", "core", "challenging"]),
+  hp: z.number().int().min(0).max(225),
+  current: z.number().int().min(0).max(17),
+  status: z.enum(["in-progress", "regroup", "victory"]),
+  paused: z.boolean(),
+  reviewing: z.boolean(),
+  attack: z.enum(["none", "telegraph", "attack", "done"]),
+  startedAt: timestamp,
+  items: z.array(bossItemSchema).length(18),
+});
 const progressSchema = z
   .object({
     scores: z.record(scoreKey, z.number().int().min(1).max(3)).default({}),
@@ -258,6 +283,7 @@ const progressSchema = z
     prologueSeen: z.boolean().default(false),
     bossComplete: z.boolean().default(false),
     bossRecord: recordSchema.prefault({}),
+    bossSession: bossSessionSchema.nullable().default(null),
     epilogueSeen: z.boolean().default(false),
     assessment: z
       .record(z.string().regex(/^[0-3]$/), z.enum(["Not yet", "With help", "Confident"]))

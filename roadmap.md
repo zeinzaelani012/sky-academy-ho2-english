@@ -15,4 +15,5 @@
 - [x] Phase 8 rewards: six power-ups, normal-stage effects, 14 achievements, inventory and queued celebration views.
 - [x] Phase 8 persistence: isolated reward transactions, backward-compatible Merge/Replace backups, teacher grants/revokes/previews/resets.
 - [x] Phase 8 verification: 114 tests; full Supply Beach and Writing Workshop reward flows, cancellation, recovery, preview, persistence, reward-only resets, and no page scroll at 1280×720 / 1920×1080.
-- [ ] Phase 9: implement the Muddle Observatory boss using the saved Stage 8 completion.
+- [x] Phase 9: complete Muddle Observatory boss using saved Stage 8 completion (54 tasks, 225 HP, Final Timetable Seal, saved attempts, teacher controls, and all six power-ups).
+- [x] Verify boss content, HP/seal rules, reload idempotence, student/difficulty isolation, audio lifecycle, backups, and fixed desktop layout (133 tests; live Core victory, Easy power-ups, B1 regroup/retry, 1280×720 and 1920×1080; simulated speech dispatch, audible output requires a classroom device).

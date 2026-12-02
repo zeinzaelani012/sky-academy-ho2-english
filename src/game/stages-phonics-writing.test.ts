@@ -333,6 +333,6 @@ describe("Stage completion and locks", () => {
     const state = completeScoredStage(initialState, 8, 10, 10, 1000);
     expect(state.scores[8]).toBe(3);
     expect(state.bossComplete).toBe(false);
-    expect(engineStages[8]?.closing.join(" ")).toContain("Phase 9");
+    expect(engineStages[8]?.closing.join(" ")).toContain("Muddle Observatory is now available");
   });
 });

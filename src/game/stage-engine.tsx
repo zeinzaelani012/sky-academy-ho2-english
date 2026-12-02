@@ -585,8 +585,8 @@ export function StageEngine({
               <div>
                 <strong>Chapter 1 learning stages complete!</strong>
                 <span>
-                  Wonderful work, {studentName}. Muddle Observatory remains unavailable until Phase
-                  9.
+                  Wonderful work, {studentName}. The Muddle Observatory is now ready for this
+                  student and difficulty.
                 </span>
               </div>
             </div>

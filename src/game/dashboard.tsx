@@ -23,7 +23,7 @@ import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { activeProfile, type AppState, type AvatarId } from "./profiles";
-import { isUnlocked, totalStars, type GameState } from "./state";
+import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
 import { PowerIcon } from "./reward-views";
 import { Stars } from "./shared";
@@ -261,19 +261,23 @@ export function TeacherDashboard({
             );
           })}
         </div>
-        <Button variant="sky" className="dashboard-boss" disabled onClick={onBoss}>
+        <Button variant="sky" className="dashboard-boss" disabled={!bossUnlocked(state)} onClick={onBoss}>
           <span className="dashboard-boss-icon">
             <Telescope size={27} />
           </span>
           <span>
             <strong>Muddle Observatory</strong>
             <small>
-              {complete === 8
-                ? "Learning stages saved · Observatory challenge coming in Phase 9"
-                : "Observatory challenge coming in Phase 9"}
+              {state.bossComplete
+                ? "Timetable restored · Replay battle"
+                : state.bossSession
+                  ? `In progress · Item ${state.bossSession.current + 1}/18 · ${state.bossSession.hp} HP`
+                  : bossUnlocked(state)
+                    ? "Available · 18 items · 225 HP"
+                    : "Complete Writing Workshop to unlock"}
             </small>
           </span>
-          <LockKeyhole />
+          {state.bossComplete ? <Check /> : <LockKeyhole />}
         </Button>
         {teacherMode && (
           <div className="teacher-tools">

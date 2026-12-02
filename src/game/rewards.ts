@@ -374,7 +374,7 @@ export function mergeRewards(existing: RewardState, imported: RewardState): Rewa
   };
 }
 
-/** Pure descriptors for Phase 9; no boss encounter or boss state is created here. */
+/** Shared catalogue descriptions; boss rules and state live in boss-progress.ts. */
 export function preparedBossEffect(id: PowerUpId): string {
   return powerUps.find((power) => power.id === id)?.bossEffect ?? "No boss effect.";
 }

@@ -30,11 +30,12 @@ describe("Sky Academy classroom rules", () => {
     expect(isUnlocked(2, initialState)).toBe(false);
     expect(isUnlocked(2, completeStage(initialState, 1, 0))).toBe(true);
   });
-  it("keeps the observatory locked until all eight islands are completed", () => {
+  it("keeps the observatory locked until Stage 8 is completed at the selected difficulty", () => {
     let state = initialState;
     for (let id = 1; id < 8; id++) state = completeStage(state, id, 0);
     expect(bossUnlocked(state)).toBe(false);
     expect(bossUnlocked(completeStage(state, 8, 0))).toBe(true);
+    expect(bossUnlocked(completeStage(initialState, 8, 0))).toBe(true);
   });
   it("awards three stars and one power-up on a first correct completion, without replay farming", () => {
     const state = completeStage(initialState, 1, 0);

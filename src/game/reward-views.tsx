@@ -140,7 +140,7 @@ export function InventoryView({
         onClose={() => setEarning(null)}
         container={document.querySelector(".game-stage")}
       >
-        {selected && <div className="how-earn-content"><PowerIcon id={selected.id} size={42} /><p>{selected.earning}</p><strong>Use: {selected.use}</strong><small>Prepared for Phase 9: {selected.bossEffect}</small></div>}
+        {selected && <div className="how-earn-content"><PowerIcon id={selected.id} size={42} /><p>{selected.earning}</p><strong>Use: {selected.use}</strong><small>Boss effect: {selected.bossEffect}</small></div>}
       </AcademyModal>
     </section>
   );

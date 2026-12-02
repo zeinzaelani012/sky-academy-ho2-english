@@ -1,4 +1,5 @@
 import type { Difficulty } from "./content";
+import type { BossSession } from "./boss-progress";
 import {
   awardOpenWriting,
   completeStageRewards,
@@ -63,6 +64,7 @@ export interface Progress {
   prologueSeen: boolean;
   bossComplete: boolean;
   bossRecord: StageRecord;
+  bossSession: BossSession | null;
   epilogueSeen: boolean;
   assessment: Record<number, string>;
   unlockAll: boolean;
@@ -88,6 +90,7 @@ export function freshProgress(): Progress {
     prologueSeen: false,
     bossComplete: false,
     bossRecord: { bestScore: 0, bestTime: null, attempts: 0 },
+    bossSession: null,
     epilogueSeen: false,
     assessment: {},
     unlockAll: false,
@@ -110,11 +113,7 @@ export function isUnlocked(id: number, state: Progress): boolean {
   return id >= 1 && id <= 8 && (state.unlockAll || id === 1 || Boolean(state.scores[id - 1]));
 }
 export function bossUnlocked(state: Progress): boolean {
-  return (
-    state.unlockBoss ||
-    state.bossComplete ||
-    Array.from({ length: 8 }, (_, i) => i + 1).every((id) => Boolean(state.scores[id]))
-  );
+  return state.unlockBoss || state.bossComplete || Boolean(state.scores[8]);
 }
 export function earnedAchievements(state: Progress): string[] {
   return [

@@ -14,6 +14,7 @@ import {
   Sparkles,
   Sun,
   Trophy,
+  Telescope,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,8 @@ import { chapterMap } from "./illustrations";
 import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
-import { isUnlocked, totalStars, type GameState } from "./state";
+import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
+import { bossMapStatus } from "./boss-progress";
 import { Stars } from "./shared";
 import { ProfileAvatar } from "./dashboard";
 import type { AvatarId } from "./profiles";
@@ -198,19 +200,31 @@ export function ClassroomMap({
               </div>
             );
           })}
-          <div className="island-marker boss-marker locked">
-            <Button
-              variant="sky"
-              className="island-node"
-              aria-label="Muddle Observatory — coming in Phase 9"
-              title="Observatory challenge coming in Phase 9"
-              disabled
-              onClick={onBoss}
-            >
-              <LockKeyhole />
-            </Button>
-            {!dashboard && <span className="island-label">Muddle Observatory · Phase 9</span>}
-          </div>
+          {(() => {
+            const unlocked = bossUnlocked(state);
+            const status = bossMapStatus(unlocked, state.bossComplete, state.bossSession);
+            const level = difficulties.find((item) => item.id === state.difficulty)?.level;
+            return (
+              <div className={`island-marker boss-marker ${unlocked ? "unlocked" : "locked"} boss-${status.toLowerCase().replace(" ", "-")}`}>
+                <Button
+                  variant="sky"
+                  className="island-node"
+                  aria-label={`Muddle Observatory — ${status}${state.bossSession?.status === "in-progress" ? `, ${state.bossSession.hp} HP` : ""}, ${level}`}
+                  title={unlocked ? `${status} · ${level}` : "Complete Writing Workshop to unlock"}
+                  disabled={!unlocked}
+                  onClick={onBoss}
+                >
+                  {status === "Defeated" ? <Check /> : unlocked ? <Telescope /> : <LockKeyhole />}
+                </Button>
+                {!dashboard && (
+                  <span className="island-label">
+                    <strong>Muddle Observatory · {status}</strong>
+                    <small>{level}{state.bossSession?.status === "in-progress" ? ` · ${status === "Defeated" ? "Replay " : ""}${state.bossSession.hp}/225 HP` : ""}</small>
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </div>
         {dashboard ? (
           <div className="chapter-entry">

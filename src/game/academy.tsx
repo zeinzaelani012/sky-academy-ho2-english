@@ -25,7 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { bossQuestions, difficulties, lessons } from "./content";
+import { difficulties, lessons } from "./content";
 import {
   bossUnlocked,
   completeBoss,
@@ -37,6 +37,7 @@ import {
   saveWritingDraft,
   startAttempt,
   totalStars,
+  type GameState,
 } from "./state";
 import { useAcademy, useClassroomMusic } from "./use-academy";
 import { AcademyModal, Stars, StoryPanel } from "./shared";
@@ -46,7 +47,7 @@ import { activeProfile, exportBackup } from "./profiles";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
 import { ArtImage } from "./art-image";
-import { bossArt, bossMood, narrativeArt, stageArt } from "./illustrations";
+import { narrativeArt, stageArt } from "./illustrations";
 import { vocabulary, stageVocabulary } from "./vocabulary";
 import { engineStages } from "./stages";
 import { StageEngine } from "./stage-engine";
@@ -61,6 +62,16 @@ import {
   type PowerUpId,
 } from "./rewards";
 import { AchievementCelebration, AchievementGallery, InventoryView } from "./reward-views";
+import { BossBattle, BossBriefing, createBossBattle } from "./boss-battle";
+import { bossTasks } from "./boss-tasks";
+import {
+  applyBossPower,
+  bossPowerUnavailable,
+  bossRecoveredIndependently,
+  newlyUsedBossPowers,
+  bossMoodFor,
+  type BossSession,
+} from "./boss-progress";
 
 type View =
   | "dashboard"
@@ -72,13 +83,49 @@ type View =
   | "result"
   | "bossStory"
   | "bossBattle"
-  | "bossResult"
   | "epilogue"
   | "assessment"
   | "learning"
   | "inventory"
   | "achievements";
 type Modal = "settings" | "leave" | null;
+
+function commitBossUpdate(state: GameState, next: BossSession, preview: boolean): GameState {
+  const before = state.bossSession;
+  if (!before || next === before) return state;
+  let rewards = state.rewards;
+  if (!preview) {
+    for (const used of newlyUsedBossPowers(before, next)) {
+      const taskId = bossTasks[state.difficulty][used.taskIndex]?.id ?? `item-${used.taskIndex + 1}`;
+      rewards = spendPowerUp(
+        rewards,
+        used.id,
+        `Muddle Observatory · item ${used.taskIndex + 1}`,
+        Date.now(),
+        `boss:${before.battleId}:${taskId}:${used.id}`,
+      );
+    }
+  }
+  if (bossRecoveredIndependently(before, next)) {
+    const taskId = bossTasks[state.difficulty][before.current]?.id ?? `item-${before.current + 1}`;
+    rewards = recordRecovery(rewards, taskId, state.difficulty, Date.now());
+  }
+  const updated = { ...state, bossSession: next, rewards };
+  if (before.status !== "victory" && next.status === "victory") {
+    return completeBoss(
+      updated,
+      next.items.filter((item) => item.resolved && !item.success).length,
+      Math.max(0, Date.now() - next.startedAt),
+    );
+  }
+  return updated;
+}
+
+function newBossBattleId(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 export function Academy() {
   const { app, setApp, restoreApp, state, setState, storageError, loadError, ready } = useAcademy();
@@ -101,10 +148,14 @@ export function Academy() {
   const [selected, setSelected] = useState<number | null>(null);
   const [mistakes, setMistakes] = useState(0);
   const [hint, setHint] = useState(false);
-  const [bossIndex, setBossIndex] = useState(0);
   const [earnedPower, setEarnedPower] = useState(false);
   const [stageDirty, setStageDirty] = useState(false);
-  useClassroomMusic(state.music, state.volume);
+  useClassroomMusic(
+    state.music,
+    state.volume,
+    view === "bossBattle" && state.bossSession?.status === "in-progress" &&
+      bossMoodFor(state.bossSession.hp, state.bossSession.current) === "rage",
+  );
   useEffect(() => {
     if (!stageElement) return;
     const resize = () => {
@@ -176,8 +227,7 @@ export function Academy() {
       activity: "Island Activity",
       result: "Island Result",
       bossStory: "Observatory Story",
-      bossBattle: "Observatory Challenge",
-      bossResult: "Chapter Result",
+      bossBattle: "Observatory Battle",
       epilogue: "Epilogue",
       assessment: "Can-Do Reflection",
       learning: "Learning Menu",
@@ -189,10 +239,7 @@ export function Academy() {
   const skipCelebration = useCallback(() => setCelebrationQueue((queue) => queue.slice(1)), []);
   const difficulty = difficulties.find((d) => d.id === state.difficulty) ?? difficulties[1];
   const lesson = lessons.find((l) => l.id === stageId) ?? lessons[0];
-  const question =
-    view === "bossBattle"
-      ? bossQuestions[state.difficulty][bossIndex]
-      : lesson?.questions[state.difficulty];
+  const question = lesson?.questions[state.difficulty];
   const correct = selected !== null && selected === question?.answer;
   const completed = Object.keys(state.scores).length;
   const go = (next: View) => {
@@ -221,18 +268,18 @@ export function Academy() {
     setView(engineStages[id] ? "stage" : "story");
   };
   const visitBoss = () => {
-    setToast(
-      bossUnlocked(state)
-        ? "All learning-stage progress is saved. The Muddle Observatory challenge arrives in Phase 9."
-        : "Explore all eight learning islands first. The observatory challenge arrives in Phase 9.",
-    );
+    if (!bossUnlocked(state)) {
+      setToast("Complete Writing Workshop at this difficulty to unlock Muddle Observatory.");
+      return;
+    }
+    setView("bossStory");
   };
   const openPanel = (panel: ManagementPanel) => {
     if (panel === "rewards" && !teacherMode) {
       setManagementPanel("pin");
       return;
     }
-    if (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) {
+    if (panel !== "pin" && (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty))) {
       setToast("Leave this activity before changing profiles or classroom data.");
       return;
     }
@@ -269,13 +316,19 @@ export function Academy() {
     }
     if (action === "powers") openPanel("rewards");
   };
-  const startActivity = (boss = false) => {
+  const startActivity = () => {
     resetQuestion();
     setMistakes(0);
     startedAt.current = Date.now();
-    setState((s) => startAttempt(s, boss ? "boss" : stageId));
-    if (boss) setBossIndex(0);
-    setView(boss ? "bossBattle" : "activity");
+    setState((s) => startAttempt(s, stageId));
+    setView("activity");
+  };
+  const startBoss = () => {
+    setState((s) => ({
+      ...startAttempt(s, "boss"),
+      bossSession: createBossBattle(s.difficulty, newBossBattleId(), Date.now()),
+    }));
+    setView("bossBattle");
   };
   const exportClassroom = () => {
     exportBackup(app);
@@ -295,21 +348,28 @@ export function Academy() {
       resetQuestion();
       return;
     }
-    if (view === "bossBattle") {
-      if (bossIndex < bossQuestions[state.difficulty].length - 1) {
-        setBossIndex((i) => i + 1);
-        resetQuestion();
-      } else {
-        setState((s) => completeBoss(s, mistakes, Math.max(0, Date.now() - startedAt.current)));
-        setView("bossResult");
-      }
-    } else {
-      setEarnedPower(!state.scores[stageId]);
-      setState((s) =>
-        completeStage(s, stageId, mistakes, Math.max(0, Date.now() - startedAt.current)),
-      );
-      setView("result");
-    }
+    setEarnedPower(!state.scores[stageId]);
+    setState((s) =>
+      completeStage(s, stageId, mistakes, Math.max(0, Date.now() - startedAt.current)),
+    );
+    setView("result");
+  };
+  const updateBoss = useCallback((update: BossSession | ((session: BossSession) => BossSession)) => {
+    setState((s) => {
+      if (!s.bossSession) return s;
+      const next = typeof update === "function" ? update(s.bossSession) : update;
+      return commitBossUpdate(s, next, rewardPreview && teacherMode);
+    });
+  }, [rewardPreview, teacherMode]);
+  const useBossPower = (id: PowerUpId) => {
+    setState((s) => {
+      if (!s.bossSession) return s;
+      const task = bossTasks[s.difficulty][s.bossSession.current];
+      if (!task) return s;
+      const preview = rewardPreview && teacherMode;
+      if (bossPowerUnavailable(s.bossSession, task, id, s.rewards, preview)) return s;
+      return commitBossUpdate(s, applyBossPower(s.bossSession, task, id), preview);
+    });
   };
   const useHint = () => {
     if (hint || state.powerUps < 1) return;
@@ -580,30 +640,34 @@ export function Academy() {
             />
           )}
           {view === "bossStory" && (
-            <StoryPanel
-              art={narrativeArt.approach}
-              eyebrow="CHAPTER BOSS · MUDDLE OBSERVATORY"
-              title="A final team challenge."
-              action="Enter the observatory"
-              onAction={() => startActivity(true)}
+            <BossBriefing
+              difficulty={state.difficulty}
+              session={state.bossSession}
+              complete={state.bossComplete}
+              onStart={() => state.bossSession ? setView("bossBattle") : startBoss()}
               onBack={() => setView("map")}
-            >
-              <p>
-                The Muddle Master has scrambled the final timetable! This friendly clockwork owl
-                needs your class’s help to sort the pieces outside Muddle Observatory.
-              </p>
-              <p>
-                Bring together what you’ve learned about introductions, subjects, and timetables.
-                Answer three questions together to get the gears turning.
-              </p>
-              <div className="story-callout">
-                <Telescope size={24} />
-                <span>No rush. Great ideas take teamwork.</span>
-              </div>
-              <span className="sample-label">Temporary boss challenge · {difficulty?.level}</span>
-            </StoryPanel>
+            />
           )}
-          {(view === "activity" || view === "bossBattle") && question && (
+          {view === "bossBattle" && state.bossSession && (
+            <BossBattle
+              key={`${app.activeProfileId}-${state.difficulty}-${state.bossSession.battleId}`}
+              difficulty={state.difficulty}
+              session={state.bossSession}
+              rewards={state.rewards}
+              teacherMode={teacherMode}
+              rewardPreview={rewardPreview}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              musicVolume={state.volume}
+              container={stageElement}
+              onUpdate={updateBoss}
+              onPower={useBossPower}
+              onRetry={startBoss}
+              onExit={() => setView("map")}
+              onRequestTeacher={() => openPanel("pin")}
+            />
+          )}
+          {view === "activity" && question && (
             <section className="activity-view">
               <div className="activity-content">
                 <div className="activity-heading">
@@ -617,20 +681,12 @@ export function Academy() {
                     <ArrowLeft />
                   </Button>
                   <span className="eyebrow">
-                    {view === "bossBattle"
-                      ? `OBSERVATORY · GEAR ${bossIndex + 1} OF 3`
-                      : `ISLAND 0${stageId} OF 08 · ${lesson?.place.toUpperCase()}`}
+                    {`ISLAND 0${stageId} OF 08 · ${lesson?.place.toUpperCase()}`}
                   </span>
                   <span className="activity-level">{difficulty?.level}</span>
                 </div>
                 <div className="activity-progress">
-                  <div
-                    className={
-                      view === "bossBattle"
-                        ? `boss-progress boss-step-${bossIndex}`
-                        : "single-progress"
-                    }
-                  />
+                  <div className="single-progress" />
                 </div>
                 <span className="sample-label">Temporary lesson · Choose one answer together</span>
                 <h1>{question.prompt}</h1>
@@ -704,45 +760,17 @@ export function Academy() {
                     disabled={selected === null}
                     onClick={continueActivity}
                   >
-                    {selected !== null && !correct
-                      ? "Try again"
-                      : view === "bossBattle" && bossIndex < 2
-                        ? "Next gear"
-                        : "Continue"}
+                    {selected !== null && !correct ? "Try again" : "Continue"}
                     <ArrowRight />
                   </Button>
                 </div>
               </div>
               <div className="activity-art">
-                <ArtImage
-                  art={
-                    view === "bossBattle"
-                      ? bossArt[bossMood(bossIndex)]
-                      : (stageArt[stageId] ?? narrativeArt.prologue)
-                  }
-                  eager
-                />
-                {view === "bossBattle" && (
-                  <div className="boss-state-label">
-                    <strong>The Muddle Master</strong>
-                    <span>
-                      {bossMood(bossIndex) === "full"
-                        ? "Full health · Feeling confident"
-                        : bossMood(bossIndex) === "rage"
-                          ? "Rage · Comically flustered"
-                          : "Low health · Almost sorted"}
-                    </span>
-                    <progress max={3} value={3 - bossIndex} />
-                  </div>
-                )}
+                <ArtImage art={stageArt[stageId] ?? narrativeArt.prologue} eager />
                 <div className="activity-art-caption">
                   <Sparkles size={24} />
-                  <h2>{view === "bossBattle" ? "Better together." : "Every idea matters."}</h2>
-                  <p>
-                    {view === "bossBattle"
-                      ? "Three gears. One brilliant team."
-                      : "Think. Share. Discover."}
-                  </p>
+                  <h2>Every idea matters.</h2>
+                  <p>Think. Share. Discover.</p>
                 </div>
               </div>
             </section>
@@ -780,42 +808,6 @@ export function Academy() {
                 </Button>
               </div>
               <span className="sample-label">{completed}/8 learning islands explored</span>
-            </section>
-          )}
-          {view === "bossResult" && (
-            <section className="result-view">
-              <span className="eyebrow">CHAPTER BOSS COMPLETE</span>
-              <div className="result-emblem boss-emblem">
-                <Trophy size={60} />
-              </div>
-              <span className="chapter-pill">ACADEMY CHAMPION</span>
-              <h1>The observatory is ready!</h1>
-              <p>
-                Three gears are turning, thanks to your class.
-                <br />
-                That’s what a little curiosity and teamwork can do.
-              </p>
-              <div className="result-rewards">
-                <span>
-                  <Check />
-                  {completed} islands explored
-                </span>
-                <span>
-                  <Telescope />
-                  Observatory restored
-                </span>
-              </div>
-              <Button
-                variant="adventure"
-                size="lg"
-                onClick={() => {
-                  setState((s) => ({ ...s, epilogueSeen: true }));
-                  setView("epilogue");
-                }}
-              >
-                See how our story ends
-                <ArrowRight />
-              </Button>
             </section>
           )}
           {view === "epilogue" && (
@@ -955,7 +947,9 @@ export function Academy() {
           description={
             modal === "settings"
               ? "Make the classroom feel just right."
-              : "This question will restart next time. Completed islands and rewards are safe."
+              : view === "bossBattle"
+                ? "Your exact item, HP, attempts, and power-ups are saved. Return whenever your class is ready."
+                : "This question will restart next time. Completed islands and rewards are safe."
           }
           open={modal !== null}
           onClose={() => setModal(null)}
@@ -1080,7 +1074,7 @@ export function Academy() {
                   setModal(null);
                 }}
               >
-                Leave activity
+                {view === "bossBattle" ? "Save and leave" : "Leave activity"}
                 <ArrowRight />
               </Button>
             </div>

@@ -50,4 +50,5 @@ use the editor.
 - Phonics Cliffs owns task-level sound, spelling, sorting, and dictation interactions; audio starts only on button presses through the shared cancellable speech hook.
 - Writing Workshop stores per-profile/difficulty sessions, drafts, original submissions, and teacher reviews; explicit draft writes are authoritative and stale session merges keep the newest `savedAt` copy.
 - Open writing uses advisory surface-feature checks only, never AI or right/wrong grammar grading; Stage 8 records learning completion while the observatory stays disabled until Phase 9.
-- Centralize all six power-ups and 14 achievements in `rewards.ts`; idempotent transactions and per-profile/difficulty state govern earning, spending, teacher actions, and backup merging, while prepared boss effects remain descriptors only.
+- Centralize all six power-ups and 14 achievements in `rewards.ts`; idempotent transactions and per-profile/difficulty state govern earning, spending, teacher actions, and backup merging.
+- Muddle Observatory tasks live in `boss-tasks.ts`; pure rules in `boss-progress.ts` own 225 HP, 15-damage counters, two attempts, the Item 12 seal, isolated resumable sessions, and compatible power-up effects, while `boss-battle.tsx` owns presentation and cancellable speech.

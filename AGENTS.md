@@ -45,3 +45,5 @@ use the editor.
 - Stage scoring (1 / 0.5 / 0 per task, stars at 70% and 90%) lives in pure helpers in `state.ts` so it is unit-tested and best results only ever increase.
 - New stage mechanics plug into `StageEngine` by `mechanic`; batch-checked mechanics (Timetable Trails) own their play state in a sub-component and hand ordered outcomes back, so results/scoring stay shared.
 - Typed answers are graded only against `answer` + explicit `accepted` variants via `normalizeAnswer` (no fuzzy/AI grading); timetable rules are encoded as data so tests prove each path has one solution.
+- Sound Sonar uses cancellable system speech and synchronously opens escaped, self-contained script tabs with a modal fallback; no profile data enters printable documents.
+- Role-play Spotlight accepts teacher rubric ratings only (3/2/0) and saves their total out of 30 through shared stage completion; no microphone, recognition, or automated speech grading is used.

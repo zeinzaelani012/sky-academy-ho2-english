@@ -24,6 +24,10 @@ import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
 import { vocabulary } from "./vocabulary";
 import { TimetablePlay } from "./timetable-trails";
+import { SoundSonar } from "./sound-sonar";
+import { RolePlaySpotlight } from "./role-play-spotlight";
+import { useSpeech } from "./speech";
+import { speakingPercent } from "./speaking-score";
 import {
   isCorrectAnswer,
   isCorrectEvidence,
@@ -58,6 +62,8 @@ export function StageEngine({
   powerUps,
   firstCompletion,
   bestScore,
+  voiceURI,
+  speechVolume,
   container,
   onStartAttempt,
   onComplete,
@@ -77,6 +83,8 @@ export function StageEngine({
   powerUps: number;
   firstCompletion: boolean;
   bestScore: number;
+  voiceURI: string;
+  speechVolume: number;
   container: HTMLElement | null;
   onStartAttempt: () => void;
   onComplete: (points: number, total: number, elapsed: number) => void;
@@ -107,6 +115,10 @@ export function StageEngine({
   const [wrongMsg, setWrongMsg] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [trailScore, setTrailScore] = useState<TaskOutcome[]>([]);
+  const [speakingScores, setSpeakingScores] = useState<number[]>([]);
+  const isListening = stage.mechanic === "sound-sonar";
+  const isSpeaking = stage.mechanic === "role-play-spotlight";
+  const speech = useSpeech(voiceURI, speechVolume);
   const isEvidence = stage.mechanic === "evidence-explorer";
   const isTrail = stage.mechanic === "timetable-trails";
   const letter = stage.letters?.[difficulty];
@@ -122,6 +134,11 @@ export function StageEngine({
     onDirty(dirty);
   }, [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
+  useEffect(() => {
+    speech.stop();
+    // Every transition cancels the current utterance, including dialogs and stage pause.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, phase, paused, attempt, confirm]);
   useEffect(() => {
     if (phase !== "play" || paused) return;
     const id = window.setInterval(() => setTick((t) => t + 1), 1000);
@@ -143,6 +160,7 @@ export function StageEngine({
     setIndex(0);
     setOutcomes([]);
     setTrailScore([]);
+    setSpeakingScores([]);
     setAttempt((a) => a + 1);
     resetTask();
     setPaused(false);
@@ -178,7 +196,9 @@ export function StageEngine({
     if (!task || paused || status !== "idle") return;
     let ok: boolean;
     let msg = "";
-    if (task.kind === "note") {
+    if (isListening) {
+      ok = chosen !== null && isCorrectAnswer(task, chosen);
+    } else if (task.kind === "note") {
       ok = isCorrectAnswer(task, note);
       setChosen(note.trim());
       if (!ok) msg = `“${note.trim()}” doesn’t fit this note.`;
@@ -231,6 +251,23 @@ export function StageEngine({
     onComplete(scorePoints(list), tasks.length, time);
     setPhase("closing");
   };
+  const gradeSpeaking = (rating: number) => {
+    const scores = [...speakingScores, rating];
+    setSpeakingScores(scores);
+    if (index < tasks.length - 1) {
+      setIndex((i) => i + 1);
+      return;
+    }
+    pause(true);
+    const time = elapsedBefore.current;
+    setFinalTime(time);
+    onComplete(
+      scores.reduce((sum, n) => sum + n, 0),
+      30,
+      time,
+    );
+    setPhase("closing");
+  };
   const useClue = () => {
     if (clue || powerUps < 1 || status !== "idle") return;
     setClue(true);
@@ -245,8 +282,13 @@ export function StageEngine({
     onExit();
   };
 
-  const points = scorePoints(isTrail && phase === "play" ? trailScore : outcomes);
-  const percent = Math.round((points / tasks.length) * 1000) / 10;
+  const points = isSpeaking
+    ? speakingScores.reduce((sum, n) => sum + n, 0)
+    : scorePoints(isTrail && phase === "play" ? trailScore : outcomes);
+  const total = isSpeaking ? 30 : tasks.length;
+  const percent = isSpeaking
+    ? speakingPercent(speakingScores)
+    : Math.round((points / total) * 1000) / 10;
   const stars = starsForPercent(percent);
   const options = orders[index] ?? (task ? taskOptions(task) : []);
   const answered = status === "correct" || status === "revealed";
@@ -290,7 +332,11 @@ export function StageEngine({
     );
   if (phase === "results") {
     const practice = [
-      ...new Set(tasks.filter((_, i) => outcomes[i] !== "first").map((t) => t.skill)),
+      ...new Set(
+        tasks
+          .filter((_, i) => (isSpeaking ? speakingScores[i] !== 3 : outcomes[i] !== "first"))
+          .map((t) => t.skill),
+      ),
     ];
     const underPar = finalTime <= par;
     return (
@@ -301,7 +347,7 @@ export function StageEngine({
           </span>
           <Stars count={stars} />
           <h1>
-            {points} / {tasks.length} points
+            {points} / {total} points
           </h1>
           <p className="se-percent">
             {percent}% · {stars} {stars === 1 ? "star" : "stars"} · Time {formatTime(finalTime)}
@@ -333,6 +379,26 @@ export function StageEngine({
               {practice.length ? practice.join(" · ") : "Nothing — every task right first time!"}
             </span>
           </div>
+          {(isListening || isSpeaking) && (
+            <div className="se-learning-summary">
+              <p>
+                <strong>Learning strength:</strong>{" "}
+                {isSpeaking
+                  ? speakingScores.some((n) => n >= 2)
+                    ? "Communicating understandable classroom messages."
+                    : "Practising classroom messages together."
+                  : outcomes.some((o) => o !== "revealed")
+                    ? "Finding important details in announcements."
+                    : "Following announcements with script support."}
+              </p>
+              <p>
+                <strong>Next step:</strong>{" "}
+                {isSpeaking
+                  ? "Practise one complete, polite exchange with a partner."
+                  : "Listen again for times, corrected details, and reasons."}
+              </p>
+            </div>
+          )}
           <div className="result-actions">
             <Button variant="outline" onClick={onExit}>
               <Compass /> Back to map
@@ -353,7 +419,15 @@ export function StageEngine({
                 <small>{t.lead ?? t.sentence ?? t.prompt}</small>
                 <strong>{label(stage, t.answer)}</strong>
               </span>
-              <em>{outcomes[i] === "first" ? "1" : outcomes[i] === "retry" ? "½" : "0"}</em>
+              <em>
+                {isSpeaking
+                  ? `${speakingScores[i] ?? 0}/3`
+                  : outcomes[i] === "first"
+                    ? "1"
+                    : outcomes[i] === "retry"
+                      ? "½"
+                      : "0"}
+              </em>
             </li>
           ))}
         </ol>
@@ -371,13 +445,15 @@ export function StageEngine({
       ) : (
         <>
           <Lightbulb size={20} />
-          {stage.mechanic === "picture-pack"
-            ? "Drag a card into the backpack, or choose a card and then the backpack."
-            : task.kind === "evidence"
-              ? "Select the supporting sentence(s) in the letter, choose an answer, then press Check."
-              : task.kind === "note"
-                ? "Type the missing word, or pick one from the word bank, then press Check."
-                : "Choose the tile that repairs the bridge."}
+          {isListening
+            ? "Choose a sonar response, then Check Answer."
+            : stage.mechanic === "picture-pack"
+              ? "Drag a card into the backpack, or choose a card and then the backpack."
+              : task.kind === "evidence"
+                ? "Select the supporting sentence(s) in the letter, choose an answer, then press Check."
+                : task.kind === "note"
+                  ? "Type the missing word, or pick one from the word bank, then press Check."
+                  : "Choose the tile that repairs the bridge."}
         </>
       )
     ) : status === "wrong" ? (
@@ -458,11 +534,40 @@ export function StageEngine({
         {(isTrail ? [] : tasks).map((_, i) => (
           <span
             key={i}
-            className={i < index ? `done ${outcomes[i] ?? ""}` : i === index ? "now" : ""}
+            className={
+              i < index
+                ? `done ${isSpeaking ? (speakingScores[i] === 0 ? "revealed" : speakingScores[i] === 2 ? "retry" : "first") : (outcomes[i] ?? "")}`
+                : i === index
+                  ? "now"
+                  : ""
+            }
           />
         ))}
       </div>
-      {isTrail && stage.paths ? (
+      {isSpeaking ? (
+        <RolePlaySpotlight
+          task={task}
+          art={art}
+          paused={paused}
+          speech={speech}
+          onGrade={gradeSpeaking}
+        />
+      ) : isListening ? (
+        <SoundSonar
+          key={`${attempt}-${index}`}
+          task={task}
+          number={index + 1}
+          art={art}
+          speech={speech}
+          options={options}
+          chosen={chosen}
+          status={status}
+          onChoose={setChosen}
+          onCheck={check}
+          container={container}
+          easy={difficulty === "easy"}
+        />
+      ) : isTrail && stage.paths ? (
         <TimetablePlay
           key={attempt}
           paths={stage.paths[difficulty]}
@@ -671,7 +776,7 @@ export function StageEngine({
           </div>
         </div>
       )}
-      {!isTrail && (
+      {!isTrail && !isSpeaking && (
         <div className="se-footer">
           <div
             className={`se-feedback ${status === "wrong" ? "feedback-wrong" : answered ? "feedback-correct" : ""}`}

@@ -6,6 +6,7 @@ export function useSpeech(voiceURI: string, volume: number) {
   const [available, setAvailable] = useState(false);
   const [speaking, setSpeaking] = useState("");
   const [error, setError] = useState("");
+  const [paused, setPaused] = useState(false);
   const sequence = useRef(0);
   useEffect(() => {
     if (!("speechSynthesis" in window)) return;
@@ -26,8 +27,9 @@ export function useSpeech(voiceURI: string, volume: number) {
     sequence.current++;
     window.speechSynthesis?.cancel();
     setSpeaking("");
+    setPaused(false);
   };
-  const speak = (text: string) => {
+  const speak = (text: string, rate = 0.85) => {
     if (!available) {
       setError("Pronunciation is unavailable in this browser.");
       return;
@@ -37,24 +39,37 @@ export function useSpeech(voiceURI: string, volume: number) {
     const token = sequence.current;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-US";
-    utterance.rate = 0.85;
+    utterance.rate = rate;
     utterance.volume = volume / 100;
     const selected =
       voices.find((v) => v.voiceURI === voiceURI) ?? voices.find((v) => v.default) ?? voices[0];
     if (selected) utterance.voice = selected;
     utterance.onend = () => {
-      if (sequence.current === token) setSpeaking("");
+      if (sequence.current === token) {
+        setSpeaking("");
+        setPaused(false);
+      }
     };
     utterance.onerror = (e) => {
       if (sequence.current !== token) return;
       setSpeaking("");
+      setPaused(false);
       if (e.error !== "canceled" && e.error !== "interrupted")
         setError("This system voice could not play. Try a different voice or browser.");
     };
     setSpeaking(text);
     window.speechSynthesis.speak(utterance);
   };
-  return { voices, available, speaking, error, speak, stop };
+  const pause = () => {
+    if (!speaking) return;
+    window.speechSynthesis.pause();
+    setPaused(true);
+  };
+  const resume = () => {
+    window.speechSynthesis.resume();
+    setPaused(false);
+  };
+  return { voices, available, speaking, error, paused, speak, stop, pause, resume };
 }
 export function PronounceButton({
   text,

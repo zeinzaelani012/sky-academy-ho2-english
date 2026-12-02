@@ -485,6 +485,8 @@ export function Academy() {
               powerUps={state.powerUps}
               firstCompletion={!state.scores[stageId]}
               bestScore={state.stages[stageId]?.bestScore ?? 0}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
               container={stageElement}
               onStartAttempt={() => setState((s) => startAttempt(s, stageId))}
               onComplete={(points, total, elapsed) =>

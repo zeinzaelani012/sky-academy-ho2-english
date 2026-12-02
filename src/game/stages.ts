@@ -1,5 +1,6 @@
 import type { Difficulty } from "./content";
 import { readingLibrary, scheduleGardens } from "./stages-reading-schedule";
+import { listeningLake, speakingAmphitheater } from "./stages-listening-speaking";
 
 /** One auto-graded task. For picture tasks, `answer` and `distractors` are vocabulary ids. */
 export interface StageTask {
@@ -20,9 +21,19 @@ export interface StageTask {
   evidence?: number[];
   /** Extra explicitly accepted spellings for typed answers. */
   accepted?: string[];
+  script?: string;
+  model?: string;
+  roles?: string[];
+  support?: string[];
+  requirement?: string;
 }
 export type StageMechanic =
-  "picture-pack" | "sentence-bridge" | "evidence-explorer" | "timetable-trails";
+  | "picture-pack"
+  | "sentence-bridge"
+  | "evidence-explorer"
+  | "timetable-trails"
+  | "sound-sonar"
+  | "role-play-spotlight";
 export interface StageLetter {
   title: string;
   sentences: string[];
@@ -719,6 +730,8 @@ export const engineStages: Record<number, StageDefinition> = {
   2: wordWoods,
   3: readingLibrary,
   4: scheduleGardens,
+  5: listeningLake,
+  6: speakingAmphitheater,
 };
 
 /** Treat straight and curly apostrophes (and spacing) as the same answer. */

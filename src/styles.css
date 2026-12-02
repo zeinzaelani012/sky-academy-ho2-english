@@ -3023,7 +3023,9 @@
   background: var(--card);
   cursor: grab;
   box-shadow: var(--shadow-soft);
-  transition: transform 0.15s, border-color 0.15s;
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
 }
 .se-card img,
 .se-card .art-fallback {
@@ -3630,4 +3632,243 @@
 .tt-empty {
   font-weight: 750;
   color: var(--muted-foreground);
+}
+
+/* Listening Lake and Speaking Amphitheater: independent classroom mechanics. */
+.sonar-area,
+.spotlight-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sonar-heading {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 102px;
+}
+.sonar-heading h1 {
+  font-size: 27px;
+  line-height: 1.2;
+}
+.sonar-art {
+  width: 190px;
+  height: 100px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.sonar-symbol {
+  margin-left: auto;
+  color: var(--sky-deep);
+}
+.sonar-audio,
+.sonar-speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sonar-audio {
+  flex-wrap: wrap;
+}
+.sonar-audio-state {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  min-height: 22px;
+}
+.sonar-cards {
+  flex: 1;
+  min-height: 130px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.sonar-card {
+  height: 100%;
+  min-height: 130px;
+  border: 3px solid var(--sky);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  display: flex;
+  flex-direction: column;
+  white-space: normal;
+  font-size: 22px;
+  padding: 12px;
+  gap: 8px;
+  box-shadow: var(--shadow-soft);
+}
+.sonar-card img {
+  width: 102px;
+  height: 102px;
+  object-fit: contain;
+}
+.sonar-card span {
+  line-height: 1.25;
+}
+.sonar-card.picked {
+  border-color: var(--sky-deep);
+  background: var(--muted);
+}
+.sonar-card.answer-correct {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+.sonar-card.answer-wrong {
+  border-color: var(--destructive);
+  background: var(--danger-soft);
+}
+.sonar-card:disabled {
+  opacity: 1;
+}
+.sonar-check {
+  display: flex;
+  justify-content: flex-end;
+}
+.sonar-script {
+  font-size: 26px;
+  line-height: 1.5;
+  padding: 20px 0;
+}
+.spotlight-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spotlight-settings label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 14px;
+}
+.spotlight-settings select,
+.spotlight-model select {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px;
+  max-width: 100%;
+}
+.spotlight-scene {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 26px;
+}
+.spotlight-illustration {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.spotlight-illustration > img,
+.spotlight-illustration > .art-fallback {
+  width: 100%;
+  min-height: 0;
+  max-height: 300px;
+  object-fit: contain;
+}
+.spotlight-roles {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  padding: 12px;
+  background: var(--reward-soft);
+  border-bottom: 4px solid var(--reward);
+}
+.spotlight-roles span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 800;
+}
+.spotlight-card {
+  min-height: 0;
+  overflow-y: auto;
+  border: 2px solid var(--reward);
+  background: var(--card);
+  border-radius: 8px;
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.spotlight-card h1 {
+  font-size: 25px;
+  line-height: 1.25;
+}
+.spotlight-requirement {
+  font-size: 16px;
+  font-weight: 750;
+}
+.spotlight-vocab {
+  display: flex;
+  gap: 10px;
+}
+.spotlight-vocab span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 13px;
+}
+.spotlight-vocab img {
+  height: 48px;
+  width: 48px;
+  object-fit: contain;
+}
+.spotlight-model {
+  width: 100%;
+  background: var(--accent);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 16px;
+}
+.spotlight-model p {
+  white-space: pre-line;
+  line-height: 1.45;
+}
+.spotlight-model label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+}
+.spotlight-attempt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+.spotlight-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.spotlight-rubric {
+  flex: 1;
+  font-size: 14px;
+}
+.spotlight-rubric p {
+  margin-top: 5px;
+  color: var(--muted-foreground);
+}
+.spotlight-grades {
+  display: flex;
+  gap: 8px;
+}
+.se-learning-summary {
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 480px;
+}
+.se-role-play-spotlight .se-answer-list strong {
+  white-space: pre-line;
+  font-size: 14px;
 }

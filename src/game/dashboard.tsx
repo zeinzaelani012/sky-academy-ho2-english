@@ -2,15 +2,11 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  Clock3,
   Compass,
   Download,
-  Eye,
-  Flag,
   Leaf,
   LockKeyhole,
   Plus,
-  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -27,7 +23,9 @@ import { ArtImage } from "./art-image";
 import classmates from "@/assets/classmates.jpg";
 import { difficulties, lessons, type Difficulty } from "./content";
 import { activeProfile, type AppState, type AvatarId } from "./profiles";
-import { isUnlocked, powerTypes, totalStars, type GameState } from "./state";
+import { isUnlocked, totalStars, type GameState } from "./state";
+import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
+import { PowerIcon } from "./reward-views";
 import { Stars } from "./shared";
 export function ProfileAvatar({ avatar, small = false }: { avatar: AvatarId; small?: boolean }) {
   return (
@@ -45,15 +43,8 @@ export type ManagementPanel =
   | "reset-student"
   | "reset-all"
   | "import"
+  | "rewards"
   | null;
-const powerIcons = {
-  compass: Compass,
-  lens: Search,
-  spark: Sparkles,
-  time: Clock3,
-  look: Eye,
-  focus: Flag,
-};
 export function TeacherDashboard({
   app,
   state,
@@ -68,6 +59,8 @@ export function TeacherDashboard({
   onAssessment,
   onExport,
   onTeacherAction,
+  onInventory,
+  onAchievements,
 }: {
   app: AppState;
   state: GameState;
@@ -82,6 +75,8 @@ export function TeacherDashboard({
   onAssessment: () => void;
   onExport: () => void;
   onTeacherAction: (action: "stages" | "boss" | "powers" | "exit") => void;
+  onInventory: () => void;
+  onAchievements: () => void;
 }) {
   const student = activeProfile(app);
   const complete = Object.keys(state.scores).length;
@@ -293,8 +288,8 @@ export function TeacherDashboard({
               <Button variant="teacher" size="sm" onClick={() => onTeacherAction("boss")}>
                 {state.unlockBoss ? "Restore boss lock" : "Unlock boss"}
               </Button>
-              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("powers")}>
-                Grant all six power-ups
+              <Button variant="teacher" size="sm" onClick={() => onPanel("rewards")}>
+                Rewards controls
               </Button>
               <Button variant="outline" size="sm" onClick={() => onPanel("reset-student")}>
                 Reset student
@@ -309,59 +304,38 @@ export function TeacherDashboard({
       <aside className="dashboard-right">
         <div className="dashboard-section-heading">
           <h2>Power-up inventory</h2>
-          <span>
-            <Zap size={15} />
-            {state.powerUps}
-          </span>
+          <Button variant="ghost" size="icon" aria-label="Open inventory" title="Open inventory" onClick={onInventory}>
+            <ArrowRight size={15} />
+          </Button>
+          <span><Zap size={15} />{inventoryTotal(state.rewards)}</span>
         </div>
         <div className="power-inventory">
-          {powerTypes.map((p) => {
-            const Icon = powerIcons[p.id];
-            return (
-              <div
-                className={`power-item ${state.inventory[p.id] ? "" : "power-empty"}`}
-                key={p.id}
-                title={`${p.name}: ${state.inventory[p.id]}. One power-up reveals a clue during an island activity.`}
-              >
-                <Icon size={19} />
-                <span>{p.name}</span>
-                <strong>{state.inventory[p.id]}</strong>
-              </div>
-            );
-          })}
+          {powerUps.map((power) => (
+            <div className={`power-item ${state.rewards.inventory[power.id] ? "" : "power-empty"}`} key={power.id} title={`${power.name}: ${state.rewards.inventory[power.id]} available`}>
+              <PowerIcon id={power.id} size={19} />
+              <span>{power.name}</span>
+              <strong>{state.rewards.inventory[power.id]}</strong>
+            </div>
+          ))}
         </div>
-        <small className="inventory-note">
-          {state.earnedPowerUps} earned · Island activities: reveal a clue
-        </small>
+        <small className="inventory-note">Free learning supports · Open Inventory for earning help</small>
         <div className="dashboard-section-heading">
           <h2>Recent achievements</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="View achievements"
-            title="View achievements"
-            onClick={() => onLearning("Achievements")}
-          >
+          <Button variant="ghost" size="icon" aria-label="View achievements" title="View achievements" onClick={onAchievements}>
             <ArrowRight size={15} />
           </Button>
         </div>
         <div className="recent-achievements">
-          {state.achievements.length ? (
-            state.achievements
-              .slice(-2)
-              .reverse()
-              .map((a) => (
-                <div key={a}>
-                  <Trophy size={18} />
-                  <strong>{a}</strong>
-                  <Check size={13} />
-                </div>
-              ))
+          {state.rewards.achievements.length ? (
+            state.rewards.achievements.slice(-2).reverse().map((record) => (
+              <div key={record.id}>
+                <Trophy size={18} />
+                <strong>{achievementCatalog.find((item) => item.id === record.id)?.name}</strong>
+                <span className={record.teacherGranted ? "teacher-granted" : "learner-earned"}>{record.teacherGranted ? "Teacher" : "Earned"}</span>
+              </div>
+            ))
           ) : (
-            <div className="dashboard-empty">
-              <Star size={20} />
-              <span>Your first milestone awaits.</span>
-            </div>
+            <div className="dashboard-empty"><Star size={20} /><span>Your first milestone awaits.</span></div>
           )}
         </div>
         <div className="confidence-summary">

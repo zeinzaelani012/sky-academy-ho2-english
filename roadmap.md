@@ -12,4 +12,7 @@
 - [x] Stage 8 Writing Workshop: 30 authored structured/open activities, isolated autosaved drafts, advisory checks, teacher reviews.
 - [x] Stage 8 learning-stage celebration; Muddle Observatory remains unavailable until Phase 9.
 - [x] Verify all 60 answers, persistence isolation, unlocks, audio lifecycle, and desktop layout; preserve Phases 1–6 (95 tests; full Easy/Core browser flow plus profile isolation at 1280×720 and 1920×1080; simulated speech dispatch verified, audible output requires a device voice).
+- [x] Phase 8 rewards: six power-ups, normal-stage effects, 14 achievements, inventory and queued celebration views.
+- [x] Phase 8 persistence: isolated reward transactions, backward-compatible Merge/Replace backups, teacher grants/revokes/previews/resets.
+- [x] Phase 8 verification: 114 tests; full Supply Beach and Writing Workshop reward flows, cancellation, recovery, preview, persistence, reward-only resets, and no page scroll at 1280×720 / 1920×1080.
 - [ ] Phase 9: implement the Muddle Observatory boss using the saved Stage 8 completion.

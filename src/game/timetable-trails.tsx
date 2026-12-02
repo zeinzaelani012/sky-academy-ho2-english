@@ -16,12 +16,16 @@ export function TimetablePlay({
   paths,
   paused,
   container,
+  lanternClue,
+  registerCompass,
   onScore,
   onDone,
 }: {
   paths: [TrailPath, TrailPath];
   paused: boolean;
   container: HTMLElement | null;
+  lanternClue: boolean;
+  registerCompass: (handler: (() => boolean) | null) => void;
   onScore: (outcomes: TaskOutcome[]) => void;
   onDone: (outcomes: TaskOutcome[]) => void;
 }) {
@@ -47,6 +51,22 @@ export function TimetablePlay({
   }, [locks]);
 
   const update = <T,>(list: T[][], i: number, row: T[]) => list.map((r, j) => (j === i ? row : r));
+  useEffect(() => {
+    registerCompass(() => {
+      const slot = path.answers.findIndex((answer, index) => !lock[index] && slots[index] !== answer);
+      if (slot < 0) return false;
+      const answer = path.answers[slot];
+      if (!answer) return false;
+      const row = [...slots];
+      const lockRow = [...lock];
+      row[slot] = answer;
+      lockRow[slot] = "first";
+      setPlaced((current) => update(current, active, row));
+      setLocks((current) => update(current, active, lockRow));
+      return true;
+    });
+    return () => registerCompass(null);
+  });
   const place = (chip: string, slot: number) => {
     if (paused || lock[slot]) return;
     const row = slots.map((s) => (s === chip ? null : s));
@@ -111,6 +131,7 @@ export function TimetablePlay({
 
   const tray = (trays[active] ?? []).filter((c) => !slots.includes(c));
   const hints = feedback[active] ?? [];
+  const lanternHint = path.slotHints.find((_, index) => !lock[index]);
   const pathDone = done(active);
   const full = slots.every((s) => s !== null);
 
@@ -227,9 +248,11 @@ export function TimetablePlay({
         >
           <p>
             <Lightbulb size={20} />
-            {hints.length
-              ? `Some chips went back to the tray. ${hints.join(" ")}`
-              : pathDone
+            {lanternClue && lanternHint
+              ? `Hint Lantern: ${lanternHint}`
+              : hints.length
+                ? `Some chips went back to the tray. ${hints.join(" ")}`
+                : pathDone
                 ? allDone
                   ? "Both paths are open — finish the stage!"
                   : "This path is open! Switch to the other path."

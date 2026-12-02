@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,9 +30,8 @@ import {
   bossUnlocked,
   completeBoss,
   completeStage,
-  completeScoredStage,
+  completeLearningStage,
   consumePower,
-  grantPowers,
   isUnlocked,
   saveStageSession,
   saveWritingDraft,
@@ -51,6 +50,17 @@ import { bossArt, bossMood, narrativeArt, stageArt } from "./illustrations";
 import { vocabulary, stageVocabulary } from "./vocabulary";
 import { engineStages } from "./stages";
 import { StageEngine } from "./stage-engine";
+import {
+  inventoryTotal,
+  markChecklistViewed,
+  markMapEntered,
+  openWritingSubmissions,
+  recordRecovery,
+  spendPowerUp,
+  type AchievementId,
+  type PowerUpId,
+} from "./rewards";
+import { AchievementCelebration, AchievementGallery, InventoryView } from "./reward-views";
 
 type View =
   | "dashboard"
@@ -65,13 +75,19 @@ type View =
   | "bossResult"
   | "epilogue"
   | "assessment"
-  | "learning";
+  | "learning"
+  | "inventory"
+  | "achievements";
 type Modal = "settings" | "leave" | null;
 
 export function Academy() {
-  const { app, setApp, restoreApp, state, setState, storageError, loadError } = useAcademy();
+  const { app, setApp, restoreApp, state, setState, storageError, loadError, ready } = useAcademy();
   const student = activeProfile(app);
   const [teacherMode, setTeacherMode] = useState(false);
+  const [rewardPreview, setRewardPreview] = useState(false);
+  const [celebrationQueue, setCelebrationQueue] = useState<{ id: AchievementId; teacherGranted: boolean }[]>([]);
+  const seenAchievements = useRef<Set<AchievementId> | null>(null);
+  const celebrationContext = useRef("");
   const [managementPanel, setManagementPanel] = useState<ManagementPanel>(null);
   const startedAt = useRef(0);
   const [view, setView] = useState<View>("dashboard");
@@ -116,6 +132,41 @@ export function Academy() {
       setToast("This browser cannot save progress. Keep this tab open to continue.");
   }, [storageError]);
   useEffect(() => {
+    if (view === "map")
+      setState((s) => ({ ...s, rewards: markMapEntered(s.rewards, s.difficulty, Date.now()) }));
+    if (view === "assessment")
+      setState((s) => ({
+        ...s,
+        rewards: markChecklistViewed(
+          s.rewards,
+          s.difficulty,
+          Date.now(),
+          openWritingSubmissions(s.sessions[8]?.drafts),
+          2,
+        ),
+      }));
+  }, [view]);
+  useEffect(() => {
+    if (!ready) return;
+    const current = new Set(state.rewards.achievements.map((record) => record.id));
+    const contextKey = `${app.activeProfileId}:${state.difficulty}`;
+    if (seenAchievements.current === null || celebrationContext.current !== contextKey) {
+      celebrationContext.current = contextKey;
+      seenAchievements.current = current;
+      setCelebrationQueue([]);
+      return;
+    }
+    const added = state.rewards.achievements.filter((record) => !seenAchievements.current?.has(record.id));
+    seenAchievements.current = current;
+    if (added.length)
+      setCelebrationQueue((queue) => [
+        ...queue,
+        ...added
+          .filter((record) => !queue.some((item) => item.id === record.id))
+          .map((record) => ({ id: record.id, teacherGranted: record.teacherGranted })),
+      ]);
+  }, [ready, state.rewards.achievements, app.activeProfileId, state.difficulty]);
+  useEffect(() => {
     const titles: Record<View, string> = {
       dashboard: "Teacher Dashboard",
       map: "Chapter Map",
@@ -130,9 +181,12 @@ export function Academy() {
       epilogue: "Epilogue",
       assessment: "Can-Do Reflection",
       learning: "Learning Menu",
+      inventory: "Inventory",
+      achievements: "Achievements",
     };
     document.title = `${titles[view]} | Sky Academy: My Classes`;
   }, [view]);
+  const skipCelebration = useCallback(() => setCelebrationQueue((queue) => queue.slice(1)), []);
   const difficulty = difficulties.find((d) => d.id === state.difficulty) ?? difficulties[1];
   const lesson = lessons.find((l) => l.id === stageId) ?? lessons[0];
   const question =
@@ -174,6 +228,10 @@ export function Academy() {
     );
   };
   const openPanel = (panel: ManagementPanel) => {
+    if (panel === "rewards" && !teacherMode) {
+      setManagementPanel("pin");
+      return;
+    }
     if (view === "activity" || view === "bossBattle" || (view === "stage" && stageDirty)) {
       setToast("Leave this activity before changing profiles or classroom data.");
       return;
@@ -209,10 +267,7 @@ export function Academy() {
           : "Boss unlocked for this student and difficulty. No completion awarded.",
       );
     }
-    if (action === "powers") {
-      setState(grantPowers);
-      setToast("All six power-up types are now available for this difficulty.");
-    }
+    if (action === "powers") openPanel("rewards");
   };
   const startActivity = (boss = false) => {
     resetQuestion();
@@ -312,16 +367,12 @@ export function Academy() {
             <Button
               variant="ghost"
               className="power-count"
-              title="Power-ups — use one for a hint during an activity"
-              aria-label={`${state.powerUps} power-ups`}
-              onClick={() =>
-                setToast(
-                  `${state.powerUps} power-ups available. Each one reveals a clue during an island activity.`,
-                )
-              }
+              title="Open your power-up inventory"
+              aria-label={`${inventoryTotal(state.rewards)} power-ups — open inventory`}
+              onClick={() => go("inventory")}
             >
               <Zap size={20} />
-              <strong>{state.powerUps}</strong>
+              <strong>{inventoryTotal(state.rewards)}</strong>
             </Button>
           </div>
           <div className="topbar-tools">
@@ -398,6 +449,8 @@ export function Academy() {
               onAssessment={() => setView("assessment")}
               onExport={exportClassroom}
               onTeacherAction={teacherAction}
+              onInventory={() => setView("inventory")}
+              onAchievements={() => setView("achievements")}
             />
           )}
           {view === "map" && (
@@ -482,7 +535,8 @@ export function Academy() {
               levelLabel={`${difficulty?.name ?? ""} ${difficulty?.level ?? ""}`}
               studentName={student.name}
               teacherMode={teacherMode}
-              powerUps={state.powerUps}
+              rewards={state.rewards}
+              rewardPreview={rewardPreview && teacherMode}
               firstCompletion={!state.scores[stageId]}
               bestScore={state.stages[stageId]?.bestScore ?? 0}
               voiceURI={state.voiceURI}
@@ -490,14 +544,35 @@ export function Academy() {
               session={state.sessions[stageId]}
               container={stageElement}
               onStartAttempt={() => setState((s) => startAttempt(s, stageId))}
-              onComplete={(points, total, elapsed) =>
-                setState((s) => completeScoredStage(s, stageId, points, total, elapsed))
+              onComplete={(points, total, elapsed, outcomes) =>
+                setState((s) => completeLearningStage(s, stageId, points, total, elapsed, outcomes, Date.now(), s.difficulty))
               }
               onSession={(session) => setState((s) => saveStageSession(s, stageId, session))}
               onSaveDraft={(activityId, draft) =>
                 setState((s) => saveWritingDraft(s, activityId, draft))
               }
-              onUsePower={() => setState(consumePower)}
+              onSpendPower={(id: PowerUpId, source) => {
+                if (rewardPreview && teacherMode) {
+                  setToast(`Teacher preview: ${id} applied without changing inventory.`);
+                  return;
+                }
+                setState((s) => ({
+                  ...s,
+                  rewards: spendPowerUp(
+                    s.rewards,
+                    id,
+                    source,
+                    Date.now(),
+                    `spend:${source}:${id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+                  ),
+                }));
+              }}
+              onRecovery={(activityId) =>
+                setState((s) => ({
+                  ...s,
+                  rewards: recordRecovery(s.rewards, activityId, s.difficulty, Date.now()),
+                }))
+              }
               onDirty={setStageDirty}
               onExit={() => setView("map")}
               onNext={() => (stageId < 8 ? visitLesson(stageId + 1) : visitBoss())}
@@ -768,6 +843,17 @@ export function Academy() {
               <p>Take a moment to celebrate what your class can do now.</p>
             </StoryPanel>
           )}
+          {view === "inventory" && (
+            <InventoryView
+              state={state}
+              studentName={student.name}
+              onBack={() => setView("dashboard")}
+              onMap={() => setView("map")}
+            />
+          )}
+          {view === "achievements" && (
+            <AchievementGallery state={state} onBack={() => setView("dashboard")} />
+          )}
           {view === "learning" && (
             <LearningMenu
               state={state}
@@ -782,6 +868,7 @@ export function Academy() {
               onLesson={visitLesson}
               onBoss={visitBoss}
               onAssessment={() => setView("assessment")}
+              onAchievements={() => setView("achievements")}
               onPrologue={() => setView("prologue")}
               onEpilogue={() => {
                 setState((s) => ({ ...s, epilogueSeen: true }));
@@ -820,6 +907,22 @@ export function Academy() {
             >
               <Compass size={16} />
               Chapter map
+            </Button>
+            <Button
+              variant="ghost"
+              className={view === "inventory" ? "footer-active" : ""}
+              onClick={() => go("inventory")}
+            >
+              <Zap size={16} />
+              Inventory
+            </Button>
+            <Button
+              variant="ghost"
+              className={view === "achievements" ? "footer-active" : ""}
+              onClick={() => go("achievements")}
+            >
+              <Trophy size={16} />
+              Achievements
             </Button>
             <Button
               variant="ghost"
@@ -998,7 +1101,15 @@ export function Academy() {
             setMistakes(0);
           }}
           container={stageElement}
+          rewardPreview={rewardPreview}
+          setRewardPreview={setRewardPreview}
         />
+        {celebrationQueue[0] && !managementPanel && (
+          <AchievementCelebration
+            record={celebrationQueue[0]}
+            onSkip={skipCelebration}
+          />
+        )}
         {toast && !modal && !managementPanel && (
           <div className="academy-toast" role="status">
             <span className="toast-icon">

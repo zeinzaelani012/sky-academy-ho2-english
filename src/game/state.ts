@@ -1,4 +1,11 @@
 import type { Difficulty } from "./content";
+import {
+  awardOpenWriting,
+  completeStageRewards,
+  freshRewards,
+  openWritingSubmissions,
+  type RewardState,
+} from "./rewards";
 export const STORAGE_KEY = "sky-academy-chapter-1";
 export const powerTypes = [
   { id: "compass", name: "Clue Compass", symbol: "compass" },
@@ -60,6 +67,7 @@ export interface Progress {
   assessment: Record<number, string>;
   unlockAll: boolean;
   unlockBoss: boolean;
+  rewards: RewardState;
 }
 export interface GameState extends Progress {
   difficulty: Difficulty;
@@ -84,6 +92,7 @@ export function freshProgress(): Progress {
     assessment: {},
     unlockAll: false,
     unlockBoss: false,
+    rewards: freshRewards(),
   };
 }
 export const initialState: GameState = {
@@ -277,6 +286,34 @@ export function completeScoredStage<T extends Progress>(
   };
   return { ...next, achievements: earnedAchievements(next) };
 }
+/** Shared scored completion plus the idempotent Phase 8 reward transaction service. */
+export function completeLearningStage<T extends Progress>(
+  state: T,
+  id: number,
+  points: number,
+  total: number,
+  elapsed: number,
+  outcomes: TaskOutcome[],
+  timestamp: number,
+  difficulty: Difficulty,
+): T {
+  const next = completeScoredStage(state, id, points, total, elapsed);
+  const openSubmissions = openWritingSubmissions(next.sessions[8]?.drafts);
+  return {
+    ...next,
+    rewards: completeStageRewards(
+      next.rewards,
+      id,
+      outcomes,
+      next.scores,
+      difficulty,
+      timestamp,
+      openSubmissions,
+      2,
+      !state.scores[id],
+    ),
+  };
+}
 export function saveStageSession<T extends Progress>(
   state: T,
   id: number,
@@ -301,11 +338,14 @@ export function saveWritingDraft<T extends Progress>(
   draft: WritingDraft,
 ): T {
   const session = state.sessions[8] ?? emptyStageSession();
+  const drafts = { ...session.drafts, [activityId]: draft };
+  const submissions = openWritingSubmissions(drafts);
   return {
     ...state,
+    rewards: awardOpenWriting(state.rewards, draft.submittedAt ?? draft.savedAt, submissions, 2),
     sessions: {
       ...state.sessions,
-      8: { ...session, drafts: { ...session.drafts, [activityId]: draft } },
+      8: { ...session, drafts },
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   type GameState,
   type Progress,
 } from "./state";
+import { freshRewards, mergeRewards } from "./rewards";
 export const SCHEMA_VERSION = 2;
 export const avatarIds = ["team", "amina", "yusuf", "mei", "leo"] as const;
 export type AvatarId = (typeof avatarIds)[number];
@@ -18,6 +19,7 @@ export interface StudentProfile {
 }
 export interface AppState {
   schemaVersion: 2;
+  exportedAt?: number | undefined;
   settings: {
     difficulty: Difficulty;
     music: boolean;
@@ -187,6 +189,60 @@ const inventorySchema = z.object({
   look: count.default(0),
   focus: count.default(0),
 });
+const powerUpIdSchema = z.enum([
+  "star-shield",
+  "hint-lantern",
+  "second-chance-feather",
+  "time-bell",
+  "word-compass",
+  "golden-quill",
+]);
+const achievementIdSchema = z.enum([
+  "first-steps",
+  "supply-specialist",
+  "grammar-gardener",
+  "library-lantern",
+  "schedule-solver",
+  "lake-listener",
+  "confident-speaker",
+  "sound-builder",
+  "academy-author",
+  "perfect-path",
+  "kind-comeback",
+  "three-skill-scholar",
+  "chapter-ready",
+  "helpful-team-member",
+]);
+const rewardTransactionSchema = z.object({
+  id: z.string().min(1).max(180),
+  itemType: z.enum(["power-up", "achievement"]),
+  itemId: z.union([powerUpIdSchema, achievementIdSchema]),
+  quantity: z.number().int().min(-100000).max(100000),
+  source: z.string().min(1).max(300),
+  timestamp,
+  teacherGranted: z.boolean(),
+});
+const rewardSchema = z.object({
+  inventory: z.object({
+    "star-shield": count.default(0),
+    "hint-lantern": count.default(0),
+    "second-chance-feather": count.default(0),
+    "time-bell": count.default(0),
+    "word-compass": count.default(0),
+    "golden-quill": count.default(0),
+  }).prefault({}),
+  achievements: z.array(z.object({
+    id: achievementIdSchema,
+    difficulty: z.union([z.enum(["easy", "core", "challenging"]), z.literal("any")]),
+    earnedAt: timestamp,
+    source: z.string().min(1).max(300),
+    teacherGranted: z.boolean(),
+  })).max(14).default([]),
+  recoveredActivities: z.array(z.string().min(1).max(100)).max(240).default([]),
+  transactions: z.array(rewardTransactionSchema).max(10000).default([]),
+  checklistViewed: z.boolean().default(false),
+  stageOutcomes: z.record(scoreKey, z.array(z.enum(["first", "retry", "revealed"])).max(10)).default({}),
+});
 const progressSchema = z
   .object({
     scores: z.record(scoreKey, z.number().int().min(1).max(3)).default({}),
@@ -208,6 +264,7 @@ const progressSchema = z
       .default({}),
     unlockAll: z.boolean().default(false),
     unlockBoss: z.boolean().default(false),
+    rewards: rewardSchema.prefault(freshRewards()),
   })
   .transform((p) => ({
     ...p,
@@ -233,6 +290,7 @@ const profileSchema = z.object({
 const appSchema = z
   .object({
     schemaVersion: z.literal(2),
+    exportedAt: timestamp.optional(),
     settings: z
       .object({
         difficulty: z.enum(["easy", "core", "challenging"]).default("core"),
@@ -318,8 +376,20 @@ export function mergeProfiles(
   for (const p of imported.profiles) {
     const conflict = profiles.find((old) => nameKey(old.name) === nameKey(p.name));
     if (conflict) {
-      if (choices[nameKey(p.name)] === "imported")
-        profiles = profiles.map((old) => (old.id === conflict.id ? { ...p, id: old.id } : old));
+      profiles = profiles.map((old) => {
+        if (old.id !== conflict.id) return old;
+        const useImported = choices[nameKey(p.name)] === "imported";
+        const base = useImported ? p : old;
+        return {
+          ...base,
+          id: old.id,
+          progress: {
+            easy: { ...base.progress.easy, rewards: mergeRewards(old.progress.easy.rewards, p.progress.easy.rewards) },
+            core: { ...base.progress.core, rewards: mergeRewards(old.progress.core.rewards, p.progress.core.rewards) },
+            challenging: { ...base.progress.challenging, rewards: mergeRewards(old.progress.challenging.rewards, p.progress.challenging.rewards) },
+          },
+        };
+      });
     } else profiles.push({ ...p, id: nextProfileId(profiles) });
   }
   if (profiles.length > 100)
@@ -332,7 +402,8 @@ export function backupFilename(now = new Date()): string {
   return `sky-academy-backup-${now.toISOString().slice(0, 10)}.json`;
 }
 export function exportBackup(app: AppState): void {
-  const blob = new Blob([JSON.stringify(app, null, 2)], { type: "application/json;charset=utf-8" });
+  const payload: AppState = { ...app, schemaVersion: 2, exportedAt: Date.now() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

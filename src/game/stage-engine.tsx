@@ -47,6 +47,8 @@ import {
   type TaskOutcome,
   type WritingDraft,
 } from "./state";
+import { powerUps as powerUpCatalog, type PowerUpId, type RewardState } from "./rewards";
+import { PowerIcon } from "./reward-views";
 
 type Phase = "opening" | "play" | "closing" | "results";
 type Status = "idle" | "wrong" | "correct" | "revealed";
@@ -70,7 +72,8 @@ export function StageEngine({
   levelLabel,
   studentName,
   teacherMode,
-  powerUps,
+  rewards,
+  rewardPreview,
   firstCompletion,
   bestScore,
   voiceURI,
@@ -81,7 +84,8 @@ export function StageEngine({
   onComplete,
   onSession,
   onSaveDraft,
-  onUsePower,
+  onSpendPower,
+  onRecovery,
   onDirty,
   onExit,
   onNext,
@@ -95,7 +99,8 @@ export function StageEngine({
   levelLabel: string;
   studentName: string;
   teacherMode: boolean;
-  powerUps: number;
+  rewards: RewardState;
+  rewardPreview: boolean;
   firstCompletion: boolean;
   bestScore: number;
   voiceURI: string;
@@ -103,10 +108,11 @@ export function StageEngine({
   session?: StageSession | undefined;
   container: HTMLElement | null;
   onStartAttempt: () => void;
-  onComplete: (points: number, total: number, elapsed: number) => void;
+  onComplete: (points: number, total: number, elapsed: number, outcomes: TaskOutcome[]) => void;
   onSession: (session: StageSession) => void;
   onSaveDraft: (activityId: string, draft: WritingDraft) => void;
-  onUsePower: () => void;
+  onSpendPower: (id: PowerUpId, source: string) => void;
+  onRecovery: (activityId: string) => void;
   onDirty: (dirty: boolean) => void;
   onExit: () => void;
   onNext: () => void;
@@ -135,6 +141,18 @@ export function StageEngine({
   const [trailScore, setTrailScore] = useState<TaskOutcome[]>([]);
   const [speakingScores, setSpeakingScores] = useState<number[]>([]);
   const [reviewing, setReviewing] = useState(false);
+  const [removedOptions, setRemovedOptions] = useState<string[]>([]);
+  const [shieldArmed, setShieldArmed] = useState(false);
+  const [shieldUsed, setShieldUsed] = useState(false);
+  const [featherCredit, setFeatherCredit] = useState(false);
+  const [goldenPreviewActive, setGoldenPreviewActive] = useState(false);
+  const [powerOpen, setPowerOpen] = useState(false);
+  const [pendingPower, setPendingPower] = useState<PowerUpId | null>(null);
+  const [powerMessage, setPowerMessage] = useState("");
+  const [reviewPause, setReviewPause] = useState(false);
+  const [childStatus, setChildStatus] = useState<Status>("idle");
+  const childCompass = useRef<(() => boolean) | null>(null);
+  const childFeather = useRef<(() => void) | null>(null);
   const isListening = stage.mechanic === "sound-sonar";
   const isSpeaking = stage.mechanic === "role-play-spotlight";
   const isPhonics = stage.mechanic === "phonics-cliffs";
@@ -176,6 +194,15 @@ export function StageEngine({
     setEvidence([]);
     setNote("");
     setWrongMsg("");
+    setRemovedOptions([]);
+    setShieldArmed(false);
+    setShieldUsed(false);
+    setFeatherCredit(false);
+    setGoldenPreviewActive(false);
+    setPowerMessage("");
+    setChildStatus("idle");
+    childCompass.current = null;
+    childFeather.current = null;
   };
   const persist = (current: number, nextOutcomes: TaskOutcome[], elapsedValue = elapsed()) => {
     if (!hasSession) return;
@@ -243,18 +270,34 @@ export function StageEngine({
     setPaused(value);
     persist(index, outcomes, elapsedBefore.current);
   };
+  const markCorrect = () => {
+    const outcome: TaskOutcome = shieldUsed || featherCredit || tries === 0 ? "first" : "retry";
+    setStatus("correct");
+    setOutcomes((current) => [...current, outcome]);
+    if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
+  };
+  const markWrong = (message = "") => {
+    if (shieldArmed && !shieldUsed) {
+      setShieldUsed(true);
+      setShieldArmed(false);
+      setStatus("idle");
+      setChosen(null);
+      setWrongMsg("");
+      setPowerMessage("Star Shield used — try that activity again.");
+      onSpendPower("star-shield", stageActivityId(stage.id, index));
+      return;
+    }
+    setWrongMsg(message);
+    setStatus("wrong");
+    setTries((value) => value + 1);
+  };
   const choose = (option: string) => {
     if (!task || paused || status === "correct" || status === "revealed" || status === "wrong")
       return;
     setChosen(option);
     setPicked(null);
-    if (isCorrectAnswer(task, option)) {
-      setStatus("correct");
-      setOutcomes((o) => [...o, tries === 0 ? "first" : "retry"]);
-    } else {
-      setStatus("wrong");
-      setTries((t) => t + 1);
-    }
+    if (isCorrectAnswer(task, option)) markCorrect();
+    else markWrong();
   };
   /** Evidence Explorer: grade the selected evidence + answer, or the typed note. */
   const check = () => {
@@ -279,14 +322,8 @@ export function StageEngine({
               ? "Your answer is right, but the evidence doesn’t prove it yet — check which sentence(s) you chose."
               : "Your evidence is right, but the answer doesn’t match it.";
     }
-    if (ok) {
-      setStatus("correct");
-      setOutcomes((o) => [...o, tries === 0 ? "first" : "retry"]);
-    } else {
-      setWrongMsg(msg);
-      setStatus("wrong");
-      setTries((t) => t + 1);
-    }
+    if (ok) markCorrect();
+    else markWrong(msg);
   };
   const retry = () => {
     setStatus("idle");
@@ -306,6 +343,7 @@ export function StageEngine({
     nextOutcomes[index] = outcome;
     setOutcomes(nextOutcomes);
     persist(index, nextOutcomes);
+    if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
   };
   const next = () => {
     if (reviewing) {
@@ -328,7 +366,7 @@ export function StageEngine({
     persist(index, list, time);
     setFinalTime(time);
     setOutcomes(list);
-    onComplete(scorePoints(list), tasks.length, time);
+    onComplete(scorePoints(list), tasks.length, time, list);
     setPhase("closing");
   };
   const teacherComplete = () => {
@@ -361,13 +399,91 @@ export function StageEngine({
       scores.reduce((sum, n) => sum + n, 0),
       30,
       time,
+      scores.map((score): TaskOutcome => score === 3 ? "first" : score === 2 ? "retry" : "revealed"),
     );
     setPhase("closing");
   };
-  const useClue = () => {
-    if (clue || powerUps < 1 || status !== "idle") return;
-    setClue(true);
-    onUsePower();
+  const requestPower = (id: PowerUpId) => {
+    setPendingPower(id);
+    setPowerOpen(true);
+  };
+  const spend = (id: PowerUpId) => onSpendPower(id, stageActivityId(stage.id, index));
+  const goldenUnlocked = rewards.transactions.some((item) => item.itemType === "power-up" && item.itemId === "golden-quill" && item.quantity > 0);
+  const unavailableReason = (id: PowerUpId): string => {
+    const openWriting = isWriting && task?.writing?.open === true;
+    const activeStatus = isPhonics || isWriting ? childStatus : status;
+    if (id === "golden-quill") {
+      if (!openWriting) return "Golden Quill can only be used for open writing.";
+      return goldenUnlocked || rewardPreview ? "" : "Submit every open-writing activity to unlock Golden Quill.";
+    }
+    if (id === "word-compass" && openWriting) return "Word Compass cannot be used for open writing.";
+    if (id === "star-shield" && (isTrail || isSpeaking || openWriting)) return "Star Shield is for individually checked answers, not this activity.";
+    if (id === "star-shield" && activeStatus !== "idle") return "Activate Star Shield before submitting an answer.";
+    if (id === "star-shield" && shieldUsed) return "Only one shield may protect an activity.";
+    if (id === "second-chance-feather" && (isTrail || isSpeaking || openWriting)) return "Second Chance Feather is for a failed structured activity.";
+    if (id === "second-chance-feather" && activeStatus !== "wrong") return "Make an attempt first; the Feather becomes available after a mistake.";
+    if (id === "hint-lantern" && (clue || activeStatus === "correct" || activeStatus === "revealed")) return "The hint is already shown or this activity is complete.";
+    if (id === "word-compass") {
+      const phonicsCompatible = isPhonics && ["choice", "audio-choice", "odd", "sort", "arrange"].includes(task?.phonics?.mode ?? "");
+      const engineCompatible = ["picture-pack", "sentence-bridge", "evidence-explorer", "sound-sonar", "timetable-trails"].includes(stage.mechanic);
+      if (!phonicsCompatible && !engineCompatible) return "Word Compass needs multiple choices, sorting, or sentence building.";
+      if (activeStatus !== "idle") return "Use Word Compass before completing this activity.";
+    }
+    if (!rewardPreview && rewards.inventory[id] < 1) return `No ${powerUpCatalog.find((item) => item.id === id)?.name} is available. ${powerUpCatalog.find((item) => item.id === id)?.earning}`;
+    return "";
+  };
+  const applyPower = () => {
+    if (!pendingPower || !task || unavailableReason(pendingPower)) return;
+    const id = pendingPower;
+    if (id === "star-shield") {
+      setShieldArmed(true);
+      setPowerMessage("Star Shield ready — it will be used only if this attempt needs protection.");
+    } else if (id === "hint-lantern") {
+      setClue(true);
+      setPowerMessage(`Hint Lantern: ${task.hint}`);
+      spend(id);
+    } else if (id === "second-chance-feather") {
+      if (childFeather.current) childFeather.current();
+      else {
+        setStatus("idle");
+        setChosen(null);
+        setWrongMsg("");
+      }
+      setFeatherCredit(true);
+      setPowerMessage("Second Chance Feather used — correct the reset activity to restore first-attempt credit.");
+      spend(id);
+    } else if (id === "time-bell") {
+      pause(true);
+      setReviewPause(true);
+      setPowerMessage("Time Bell used — review without a countdown. Your entered work is safe.");
+      spend(id);
+    } else if (id === "word-compass") {
+      let applied = false;
+      if (childCompass.current) applied = childCompass.current();
+      else {
+        const remainingWrong = (orders[index] ?? []).filter((option) => !isCorrectAnswer(task, option) && !removedOptions.includes(option));
+        if (remainingWrong.length >= 2) {
+          const removed = remainingWrong[0];
+          if (removed) {
+            setRemovedOptions((current) => [...current, removed]);
+            applied = true;
+            setPowerMessage(`Word Compass removed one incorrect option: ${label(stage, removed)}.`);
+          }
+        }
+      }
+      if (!applied) {
+        setPowerMessage("Word Compass was not used: fewer than two incorrect choices or no unplaced item remain.");
+        setPendingPower(null);
+        return;
+      }
+      if (childCompass.current) setPowerMessage("Word Compass correctly placed one item. Complete the remaining response.");
+      spend(id);
+    } else if (id === "golden-quill") {
+      setGoldenPreviewActive(true);
+      setPowerMessage("Golden Quill writing support is open. It offers ideas and checks, never a generated composition.");
+    }
+    setPendingPower(null);
+    setPowerOpen(false);
   };
   const restart = () => {
     setConfirm(null);
@@ -387,7 +503,9 @@ export function StageEngine({
     ? speakingPercent(speakingScores)
     : Math.round((points / total) * 1000) / 10;
   const stars = starsForPercent(percent);
-  const options = orders[index] ?? (task ? taskOptions(task) : []);
+  const options = (orders[index] ?? (task ? taskOptions(task) : [])).filter(
+    (option) => !removedOptions.includes(option),
+  );
   const answered = status === "correct" || status === "revealed";
   const timeLeft = par - elapsed();
 
@@ -477,8 +595,8 @@ export function StageEngine({
             <li className={wasFirst ? "met" : ""}>
               <Zap size={16} />
               {wasFirst
-                ? "First completion: +1 power-up earned"
-                : "First-completion power-up already earned"}
+                ? "First-clear power-ups and achievements checked once"
+                : "Replay complete — one-time rewards were not duplicated"}
             </li>
             <li className={percent >= 90 ? "met" : ""}>
               <Star size={16} />
@@ -649,6 +767,9 @@ export function StageEngine({
         <span className="se-score" aria-label="Current points">
           {points} pts
         </span>
+        <Button variant="sky" size="sm" onClick={() => { setPendingPower(null); setPowerOpen(true); }}>
+          <Zap /> Power-ups{rewardPreview ? " · Preview" : ""}
+        </Button>
         <Button
           variant={timerOn ? "adventure" : "outline"}
           size="sm"
@@ -702,6 +823,12 @@ export function StageEngine({
           />
         ))}
       </div>
+      {(powerMessage || shieldArmed || featherCredit) && (
+        <div className="se-power-feedback" role="status" aria-live="polite">
+          <Zap size={17} />
+          <span>{powerMessage || (shieldArmed ? "Star Shield is ready." : "Second Chance Feather is ready.")}</span>
+        </div>
+      )}
       {isPhonics ? (
         <PhonicsCliffs
           key={`${attempt}-${index}`}
@@ -709,8 +836,19 @@ export function StageEngine({
           number={index + 1}
           speech={speech}
           clue={clue}
-          powerUps={powerUps}
-          onUseClue={useClue}
+          onUseClue={() => requestPower("hint-lantern")}
+          shieldArmed={shieldArmed}
+          onShieldUsed={() => {
+            setShieldUsed(true);
+            setShieldArmed(false);
+            setPowerMessage("Star Shield used — try that activity again.");
+            spend("star-shield");
+          }}
+          onStatusChange={setChildStatus}
+          registerPowerHandlers={(compass, feather) => {
+            childCompass.current = compass;
+            childFeather.current = feather;
+          }}
           onResult={recordOutcome}
           onNext={next}
         />
@@ -721,6 +859,20 @@ export function StageEngine({
           number={index + 1}
           draft={session?.drafts[stageActivityId(stage.id, index)]}
           teacherMode={teacherMode}
+          clue={clue}
+          goldenSupport={goldenUnlocked || (rewardPreview && goldenPreviewActive)}
+          shieldArmed={shieldArmed}
+          onShieldUsed={() => {
+            setShieldUsed(true);
+            setShieldArmed(false);
+            setPowerMessage("Star Shield used — try that activity again.");
+            spend("star-shield");
+          }}
+          onStatusChange={setChildStatus}
+          registerPowerHandlers={(compass, feather) => {
+            childCompass.current = compass;
+            childFeather.current = feather;
+          }}
           onSaveDraft={(draft) => onSaveDraft(stageActivityId(stage.id, index), draft)}
           onResult={recordOutcome}
           onNext={next}
@@ -731,6 +883,7 @@ export function StageEngine({
           art={art}
           paused={paused}
           speech={speech}
+          lanternClue={clue}
           onGrade={gradeSpeaking}
         />
       ) : isListening ? (
@@ -754,6 +907,8 @@ export function StageEngine({
           paths={stage.paths[difficulty]}
           paused={paused}
           container={container}
+          lanternClue={clue}
+          registerCompass={(handler) => { childCompass.current = handler; }}
           onScore={setTrailScore}
           onDone={finish}
         />
@@ -970,8 +1125,8 @@ export function StageEngine({
           </div>
           <div className="se-actions">
             {status === "idle" && (
-              <Button variant="outline" onClick={useClue} disabled={clue || powerUps < 1}>
-                <Zap /> {clue ? "Clue shown" : `Use a clue (${powerUps})`}
+              <Button variant="outline" onClick={() => requestPower("hint-lantern")} disabled={clue}>
+                <Lightbulb /> {clue ? "Hint Lantern shown" : "Use Hint Lantern"}
               </Button>
             )}
             {status === "idle" && isEvidence && (
@@ -1011,6 +1166,50 @@ export function StageEngine({
           </Button>
         </div>
       )}
+      <AcademyModal
+        title={pendingPower ? `Use ${powerUpCatalog.find((item) => item.id === pendingPower)?.name}?` : "Power-ups"}
+        description={pendingPower ? "Confirm only when you want to apply this learning support. Your current answer is preserved unless the effect explicitly resets a failed activity." : "Opening or closing this panel never consumes anything. Only compatible, available supports can be activated."}
+        open={powerOpen}
+        onClose={() => { setPowerOpen(false); setPendingPower(null); }}
+        container={container}
+      >
+        {pendingPower ? (
+          <div className="power-confirm">
+            {(() => {
+              const power = powerUpCatalog.find((item) => item.id === pendingPower);
+              if (!power) return null;
+              const noConsumption = pendingPower === "star-shield" || pendingPower === "golden-quill";
+              return <>
+                <PowerIcon id={pendingPower} size={38} />
+                <p>{power.use}</p>
+                <small>{rewardPreview ? "Teacher preview: learner inventory will not change." : noConsumption ? pendingPower === "star-shield" ? "No item is consumed now; it is spent only if it prevents a mistake." : "Golden Quill is a permanent unlock, not a consumable." : "Confirming applies the effect and consumes 1 immediately."}</small>
+              </>;
+            })()}
+            <div><Button variant="outline" onClick={() => setPendingPower(null)}>Back to power-ups</Button><Button variant="adventure" onClick={applyPower}>Confirm use</Button></div>
+          </div>
+        ) : (
+          <div className="power-panel-list">
+            {powerUpCatalog.map((power) => {
+              const reason = unavailableReason(power.id);
+              const quantity = rewards.inventory[power.id];
+              return <article key={power.id} className={reason ? "unavailable" : "available"}>
+                <PowerIcon id={power.id} />
+                <div><strong>{power.name} <span>× {quantity}</span></strong><p>{reason || power.use}</p></div>
+                <Button variant={reason ? "outline" : "adventure"} size="sm" disabled={Boolean(reason)} title={reason || power.use} onClick={() => setPendingPower(power.id)}>{reason ? "Unavailable" : "Choose"}</Button>
+              </article>;
+            })}
+          </div>
+        )}
+      </AcademyModal>
+      <AcademyModal
+        title="Time Bell · Untimed review"
+        description="The optional timer is paused. Review the activity instructions, then return without losing any entered work."
+        open={reviewPause}
+        onClose={() => { setReviewPause(false); pause(false); }}
+        container={container}
+      >
+        <div className="time-review"><Clock size={32} /><p>{stage.opening[0]}</p><strong>{task.prompt}</strong>{stage.paths && <p>Reopen the timetable clues and supporting schedule on the activity board when you return.</p>}<Button variant="adventure" onClick={() => { setReviewPause(false); pause(false); }}>Return to activity</Button></div>
+      </AcademyModal>
       <AcademyModal
         title={
           confirm === "key"

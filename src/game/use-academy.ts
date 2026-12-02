@@ -32,7 +32,7 @@ export function useAcademy() {
     setLoadError("");
     setApp(next);
   };
-  return { app, setApp, restoreApp, state: projectState(app), setState, storageError, loadError };
+  return { app, setApp, restoreApp, state: projectState(app), setState, storageError, loadError, ready };
 }
 export function useClassroomMusic(enabled: boolean, volume: number) {
   const volumeRef = useRef(volume);

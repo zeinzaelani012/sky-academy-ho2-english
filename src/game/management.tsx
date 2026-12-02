@@ -36,6 +36,7 @@ import {
 import { difficulties } from "./content";
 import { totalStars } from "./state";
 import type { Dispatch, SetStateAction } from "react";
+import { TeacherRewardsPanel } from "./reward-views";
 
 export function Management({
   panel,
@@ -48,6 +49,8 @@ export function Management({
   notify,
   onChanged,
   container,
+  rewardPreview,
+  setRewardPreview,
 }: {
   panel: ManagementPanel;
   setPanel: (p: ManagementPanel) => void;
@@ -59,6 +62,8 @@ export function Management({
   notify: (text: string) => void;
   onChanged: () => void;
   container: HTMLElement | null;
+  rewardPreview: boolean;
+  setRewardPreview: (value: boolean) => void;
 }) {
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<AvatarId>("team");
@@ -97,7 +102,9 @@ export function Management({
   const title =
     panel === "profiles"
       ? "Our classroom profiles"
-      : panel === "pin"
+      : panel === "rewards"
+        ? "Teacher Rewards"
+        : panel === "pin"
         ? "Enter Teacher Mode"
         : panel === "change-pin"
           ? "Change teacher PIN"
@@ -115,7 +122,9 @@ export function Management({
   const description =
     panel === "profiles"
       ? "First names or class nicknames only. Every profile has its own adventure."
-      : panel === "pin"
+      : panel === "rewards"
+        ? "Grant, revoke, preview, inspect, or reset rewards without changing learning progress."
+        : panel === "pin"
         ? "Use the classroom PIN to open teacher controls."
         : panel === "change-pin"
           ? pinStep === "current"
@@ -267,6 +276,15 @@ export function Management({
       onClose={() => setPanel(null)}
       container={container}
     >
+      {panel === "rewards" && teacherMode && (
+        <TeacherRewardsPanel
+          app={app}
+          setApp={setApp}
+          notify={notify}
+          preview={rewardPreview}
+          setPreview={setRewardPreview}
+        />
+      )}
       {panel === "profiles" && (
         <div className="profiles-manager">
           <div className="profiles-list">

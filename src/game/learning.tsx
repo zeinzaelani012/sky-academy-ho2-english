@@ -30,6 +30,7 @@ export function LearningMenu({
   onLesson,
   onBoss,
   onAssessment,
+  onAchievements,
   onPrologue,
   onEpilogue,
   onVoice,
@@ -45,6 +46,7 @@ export function LearningMenu({
   onLesson: (id: number) => void;
   onBoss: () => void;
   onAssessment: () => void;
+  onAchievements: () => void;
   onPrologue: () => void;
   onEpilogue: () => void;
   onVoice: (voice: string) => void;
@@ -96,7 +98,7 @@ export function LearningMenu({
             aria-selected={tab === t}
             variant="ghost"
             className={tab === t ? "active" : ""}
-            onClick={() => setTab(t)}
+            onClick={() => (t === "Achievements" ? onAchievements() : setTab(t))}
           >
             {t}
           </Button>

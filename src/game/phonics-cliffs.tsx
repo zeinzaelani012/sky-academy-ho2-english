@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Eye, Lightbulb, Play, RotateCcw, Volume2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { normalizeAnswer, type StageTask } from "./stages";
@@ -12,8 +12,11 @@ export function PhonicsCliffs({
   number,
   speech,
   clue,
-  powerUps,
   onUseClue,
+  shieldArmed = false,
+  onShieldUsed = () => {},
+  onStatusChange = () => {},
+  registerPowerHandlers = () => {},
   onResult,
   onNext,
 }: {
@@ -21,8 +24,12 @@ export function PhonicsCliffs({
   number: number;
   speech: ReturnType<typeof useSpeech>;
   clue: boolean;
-  powerUps: number;
   onUseClue: () => void;
+  powerUps?: number;
+  shieldArmed?: boolean;
+  onShieldUsed?: () => void;
+  onStatusChange?: (status: Status) => void;
+  registerPowerHandlers?: (compass: (() => boolean) | null, feather: (() => void) | null) => void;
   onResult: (outcome: TaskOutcome) => void;
   onNext: () => void;
 }) {
@@ -35,6 +42,56 @@ export function PhonicsCliffs({
   const [arranged, setArranged] = useState<string[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const [slow, setSlow] = useState(false);
+  const [shieldUsed, setShieldUsed] = useState(false);
+  const [featherCredit, setFeatherCredit] = useState(false);
+  const [hiddenOptions, setHiddenOptions] = useState<string[]>([]);
+  useEffect(() => onStatusChange(status), [status, onStatusChange]);
+  useEffect(() => {
+    if (!spec) {
+      registerPowerHandlers(null, null);
+      return;
+    }
+    registerPowerHandlers(() => {
+      if (["choice", "audio-choice", "odd"].includes(spec.mode)) {
+        const wrong = (spec.options ?? spec.words ?? []).filter(
+          (option) => normalizeAnswer(option) !== normalizeAnswer(task.answer) && !hiddenOptions.includes(option),
+        );
+        if (wrong.length < 2) return false;
+        const removed = wrong[0];
+        if (!removed) return false;
+        setHiddenOptions((current) => [...current, removed]);
+        return true;
+      }
+      if (spec.mode === "sort") {
+        for (const group of spec.groups ?? []) {
+          const word = group.items.find((item) => assignments[item] !== group.label);
+          if (word) {
+            setAssignments((current) => ({ ...current, [word]: group.label }));
+            return true;
+          }
+        }
+      }
+      if (spec.mode === "arrange") {
+        const correct = spec.correct ?? [];
+        const firstWrong = arranged.findIndex((word, index) => correct[index] !== word);
+        const prefix = firstWrong < 0 ? arranged : arranged.slice(0, firstWrong);
+        const nextWord = correct[prefix.length];
+        if (!nextWord) return false;
+        setArranged([...prefix, nextWord]);
+        return true;
+      }
+      return false;
+    }, () => {
+      setStatus("idle");
+      setChoice("");
+      setInputs([]);
+      setSelected([]);
+      setArranged([]);
+      setAssignments({});
+      setFeatherCredit(true);
+    });
+    return () => registerPowerHandlers(null, null);
+  });
   if (!spec) return null;
   const answered = status === "correct" || status === "revealed";
   const options = spec.options ?? spec.words ?? [];
@@ -80,7 +137,11 @@ export function PhonicsCliffs({
     if (status !== "idle" || !ready()) return;
     if (valid()) {
       setStatus("correct");
-      onResult(tries === 0 ? "first" : "retry");
+      onResult(shieldUsed || featherCredit || tries === 0 ? "first" : "retry");
+    } else if (shieldArmed && !shieldUsed) {
+      setShieldUsed(true);
+      onShieldUsed();
+      setStatus("idle");
     } else {
       setStatus("wrong");
       setTries((value) => value + 1);
@@ -218,7 +279,7 @@ export function PhonicsCliffs({
         <section className="pc-response" aria-label="Phonics response">
           {["choice", "audio-choice", "odd"].includes(spec.mode) && (
             <div className="pc-options" role="group" aria-label="Answer choices">
-              {options.map((option) => (
+              {options.filter((option) => !hiddenOptions.includes(option)).map((option) => (
                 <Button
                   key={option}
                   variant="sky"
@@ -370,8 +431,8 @@ export function PhonicsCliffs({
           ) : (
             <p>
               {status === "correct" ? <Check size={22} /> : <Eye size={22} />}{" "}
-              {status === "correct" && tries === 0
-                ? "Correct, first try! "
+              {status === "correct" && (tries === 0 || shieldUsed || featherCredit)
+                ? "Correct with first-attempt credit! "
                 : status === "correct"
                   ? "Correct on the retry — half a point. "
                   : "Answer shown. "}
@@ -381,8 +442,8 @@ export function PhonicsCliffs({
         </div>
         <div className="se-actions">
           {status === "idle" && (
-            <Button variant="outline" onClick={onUseClue} disabled={clue || powerUps < 1}>
-              <Zap /> {clue ? "Clue shown" : `Use a clue (${powerUps})`}
+            <Button variant="outline" onClick={onUseClue} disabled={clue}>
+              <Zap /> {clue ? "Hint Lantern shown" : "Use Hint Lantern"}
             </Button>
           )}
           {status === "idle" && (

@@ -13,12 +13,14 @@ export function RolePlaySpotlight({
   art,
   paused,
   speech,
+  lanternClue = false,
   onGrade,
 }: {
   task: StageTask;
   art: Illustration;
   paused: boolean;
   speech: ReturnType<typeof useSpeech>;
+  lanternClue?: boolean;
   onGrade: (points: number) => void;
 }) {
   const [support, setSupport] = useState(false);
@@ -209,9 +211,11 @@ export function RolePlaySpotlight({
         <div className="spotlight-rubric" aria-live="polite">
           <strong>Clarity · Target language · Completeness</strong>
           <p>
-            {tip
-              ? `Tip: ${task.hint}`
-              : "Clear, complete and polite: 3/3. Understandable with small errors or limited prompting: 2/3."}
+            {lanternClue
+              ? `Hint Lantern · Sentence starter: ${task.hint}`
+              : tip
+                ? `Tip: ${task.hint}`
+                : "Clear, complete and polite: 3/3. Understandable with small errors or limited prompting: 2/3."}
           </p>
         </div>
         <div className="spotlight-grades" role="group" aria-label="Teacher grading">

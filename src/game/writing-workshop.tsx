@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, FileCheck2, Lightbulb, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Check, Eye, FileCheck2, Lightbulb, PenLine, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StageTask } from "./stages";
 import { analyzeWriting, isCorrectWritingAnswer } from "./writing";
@@ -31,6 +31,12 @@ export function WritingWorkshop({
   number,
   draft,
   teacherMode,
+  clue = false,
+  goldenSupport = false,
+  shieldArmed = false,
+  onShieldUsed = () => {},
+  onStatusChange = () => {},
+  registerPowerHandlers = () => {},
   onSaveDraft,
   onResult,
   onNext,
@@ -39,6 +45,12 @@ export function WritingWorkshop({
   number: number;
   draft?: WritingDraft | undefined;
   teacherMode: boolean;
+  clue?: boolean;
+  goldenSupport?: boolean;
+  shieldArmed?: boolean;
+  onShieldUsed?: () => void;
+  onStatusChange?: (status: Status) => void;
+  registerPowerHandlers?: (compass: (() => boolean) | null, feather: (() => void) | null) => void;
   onSaveDraft: (draft: WritingDraft) => void;
   onResult: (outcome: TaskOutcome) => void;
   onNext: () => void;
@@ -56,6 +68,8 @@ export function WritingWorkshop({
   );
   const [comment, setComment] = useState(draft?.teacherComment ?? "");
   const [rubric, setRubric] = useState<WritingRubric>(draft?.rubric ?? blankRubric);
+  const [shieldUsed, setShieldUsed] = useState(false);
+  const [featherCredit, setFeatherCredit] = useState(false);
   const textRef = useRef(text);
   const draftRef = useRef(draft);
   const dirtyRef = useRef(false);
@@ -92,6 +106,15 @@ export function WritingWorkshop({
     return () => window.clearTimeout(timer);
   }, [text, open]);
   useEffect(() => () => saveRef.current(), []);
+  useEffect(() => onStatusChange(status), [status, onStatusChange]);
+  useEffect(() => {
+    registerPowerHandlers(null, open ? null : () => {
+      setAnswer("");
+      setStatus("idle");
+      setFeatherCredit(true);
+    });
+    return () => registerPowerHandlers(null, null);
+  });
   if (!spec) return null;
 
   const changeText = (value: string) => {
@@ -103,7 +126,11 @@ export function WritingWorkshop({
     if (open || status !== "idle" || !answer.trim()) return;
     if (isCorrectWritingAnswer(task.answer, task.accepted ?? [], answer)) {
       setStatus("correct");
-      onResult(tries === 0 ? "first" : "retry");
+      onResult(shieldUsed || featherCredit || tries === 0 ? "first" : "retry");
+    } else if (shieldArmed && !shieldUsed) {
+      setShieldUsed(true);
+      onShieldUsed();
+      setStatus("idle");
     } else {
       setStatus("wrong");
       setTries((value) => value + 1);
@@ -189,6 +216,15 @@ export function WritingWorkshop({
               ))}
             </section>
           )}
+          {open && goldenSupport && (
+            <section className="ww-golden-support" aria-label="Golden Quill writing support">
+              <h2><PenLine size={17} /> Golden Quill · Polishing support</h2>
+              <strong>Sentence starters</strong><p>First, I have … · My favourite class is … · At the end of the day …</p>
+              <strong>Linking words</strong><p>and · but · because · next · then · finally</p>
+              <strong>Subject word bank</strong><p>English · math · science · art · music · computers</p>
+              <strong>Check before submitting</strong><p>Begin each sentence with a capital letter. End statements with a full stop and questions with a question mark. Keep your own ideas.</p>
+            </section>
+          )}
           {spec.frames && (
             <section>
               <h2>Suggested frames</h2>
@@ -198,6 +234,9 @@ export function WritingWorkshop({
                 </p>
               ))}
             </section>
+          )}
+          {open && clue && (
+            <section className="ww-lantern-hint" role="status"><h2><Lightbulb size={17} /> Hint Lantern</h2><p>{task.hint}</p><small>Match this hint to the relevant checklist item below.</small></section>
           )}
           {open && (
             <p className="ww-original-note">
@@ -393,8 +432,8 @@ export function WritingWorkshop({
           ) : (
             <p>
               {status === "correct" ? <Check size={22} /> : <Eye size={22} />}{" "}
-              {status === "correct" && tries === 0
-                ? "Correct, first try! "
+              {status === "correct" && (tries === 0 || shieldUsed || featherCredit)
+                ? "Correct with first-attempt credit! "
                 : status === "correct"
                   ? "Correct on the retry — half a point. "
                   : "Structured answer shown. "}

@@ -1,3 +1,4 @@
+import { defaultAudioSettings, type AudioSettings } from "./audio-settings";
 import { freshChapter, type ChapterProgress } from "./chapter";
 import type { Difficulty } from "./content";
 import type { BossSession } from "./boss-progress";
@@ -73,12 +74,8 @@ export interface Progress {
   unlockBoss: boolean;
   rewards: RewardState;
 }
-export interface GameState extends Progress {
+export interface GameState extends Progress, AudioSettings {
   difficulty: Difficulty;
-  music: boolean;
-  volume: number;
-  voiceURI: string;
-  speechVolume: number;
 }
 export function freshProgress(): Progress {
   return {
@@ -104,10 +101,7 @@ export function freshProgress(): Progress {
 export const initialState: GameState = {
   ...freshProgress(),
   difficulty: "core",
-  music: false,
-  volume: 35,
-  voiceURI: "",
-  speechVolume: 80,
+  ...defaultAudioSettings(),
 };
 export function totalStars(state: Progress): number {
   return Object.values(state.scores).reduce((sum, n) => sum + n, 0);

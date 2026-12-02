@@ -133,7 +133,7 @@ export function Management({
               ? "Choose a new PIN with 4–6 digits."
               : "Enter the new PIN again to confirm."
           : panel === "recovery"
-            ? "Resets difficulty to Core A2, music to Off, volume to 35%, and the teacher PIN to the original classroom default. Exits Teacher Mode. Every student, avatar, and all progress at all difficulties are kept."
+            ? "Resets difficulty to Core A2, audio to comfortable defaults with music Off, and the teacher PIN to the original classroom default. Exits Teacher Mode. Every student, avatar, and all progress at all difficulties are kept."
             : panel === "import"
               ? "Preview a versioned JSON backup before changing anything."
               : panel === "reset-all"

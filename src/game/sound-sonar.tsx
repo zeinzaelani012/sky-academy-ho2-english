@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, FileText, Pause, Play, Radar, RotateCcw, Volume2 } from "lucide-react";
+import { Check, FileText, Pause, Play, Radar, RotateCcw, Square, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
@@ -21,6 +21,9 @@ export function SoundSonar({
   onCheck,
   container,
   easy,
+  teacherMode = false,
+  difficultyLabel = "Selected classroom difficulty",
+  onRequestTeacher,
 }: {
   task: StageTask;
   number: number;
@@ -33,11 +36,19 @@ export function SoundSonar({
   onCheck: () => void;
   container: HTMLElement | null;
   easy: boolean;
+  teacherMode?: boolean;
+  difficultyLabel?: string;
+  onRequestTeacher?: () => void;
 }) {
   const [slow, setSlow] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const script = task.script ?? "";
-  const play = () => speech.speak(script, slow ? 0.65 : 1);
+  const play = () => speech.speak(script, slow ? 0.65 : undefined);
+  const openScript = () => {
+    speech.stop();
+    if (!teacherMode) { onRequestTeacher?.(); return; }
+    if (!openListeningScript("Listening Lake — Sound Sonar · Stage 5", number, script, difficultyLabel)) setBlocked(true);
+  };
   return (
     <div className="sonar-area">
       <div className="sonar-heading">
@@ -50,7 +61,7 @@ export function SoundSonar({
       </div>
       <div className="sonar-audio" role="group" aria-label="Listening audio controls">
         <Button variant="adventure" onClick={play} disabled={!speech.available}>
-          <Play /> Play Audio
+          <Play /> {speech.speaking && !speech.paused ? "Playing…" : "Play Audio"}
         </Button>
         <Button
           variant="outline"
@@ -62,6 +73,7 @@ export function SoundSonar({
         <Button variant="outline" onClick={play} disabled={!speech.available}>
           <RotateCcw /> Replay
         </Button>
+        <Button variant="outline" onClick={speech.stop} disabled={!speech.speaking}><Square /> Stop Audio</Button>
         <div className="sonar-speed" role="group" aria-label="Audio speed">
           <Button
             variant={!slow ? "sky" : "outline"}
@@ -84,25 +96,17 @@ export function SoundSonar({
             Slow Speed
           </Button>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (!openListeningScript("Listening Lake — Sound Sonar", number, script))
-              setBlocked(true);
-          }}
-        >
-          <FileText /> Open Listening Script
-        </Button>
+        {(teacherMode || !speech.available || Boolean(speech.error)) && <Button variant="outline" onClick={openScript}><FileText /> Open Listening Script</Button>}
       </div>
       <p className="sonar-audio-state" role="status">
         {!speech.available
-          ? "Audio is unavailable. Open the listening script and read it aloud."
+          ? "Audio is unavailable in this browser. The teacher can open the script and read it aloud."
           : speech.error
             ? `${speech.error} Open the listening script and read it aloud.`
             : speech.speaking
               ? speech.paused
                 ? "Audio paused"
-                : "Announcement playing…"
+                : "Playing…"
               : "Ready to listen"}
       </p>
       <div className="sonar-cards" role="group" aria-label="Sonar response cards">
@@ -137,7 +141,7 @@ export function SoundSonar({
       <AcademyModal
         title={`Listening script · Task ${number}`}
         description="The browser blocked the new tab. Read this announcement aloud to the class; using the script does not change the score."
-        open={blocked}
+        open={blocked && teacherMode}
         onClose={() => setBlocked(false)}
         container={container}
       >

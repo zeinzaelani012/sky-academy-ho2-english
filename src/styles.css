@@ -5295,3 +5295,34 @@
   .certificate-paper h2 { font-size: 40px; }
   .certificate-controls { display: none !important; }
 }
+
+/* The audio panel uses the existing classroom modal, with only internal overflow. */
+.classroom-audio-settings { max-height: 520px; overflow-y: auto; padding: 2px 5px 4px 0; }
+.audio-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-bottom: 18px; }
+.audio-switch-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding: 9px 0; }
+.audio-switch-row label { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; margin-right: auto; }
+.audio-switch-row > span { width: 22px; font-size: 11px; }
+.audio-volumes { display: grid; gap: 12px; }
+.audio-volumes label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.audio-volumes input { width: 100%; accent-color: var(--primary); height: 20px; }
+.audio-rate { display: flex; justify-content: space-between; align-items: center; margin: 14px 0; font-size: 13px; }
+.audio-rate > div { display: flex; gap: 7px; }
+.audio-rate button { min-width: 85px; }
+.audio-voice-label { display: block; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+.classroom-audio-settings select { width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 8px 12px; background: var(--card); color: var(--foreground); font-size: 13px; }
+.audio-panel-actions { display: flex; gap: 10px; margin-top: 14px; }
+.audio-panel-status { font-size: 12px; min-height: 32px; margin-top: 10px; }
+.audio-diagnostics { font-size: 11px; padding-top: 10px; }
+.audio-diagnostics summary { cursor: pointer; font-weight: 700; }
+.audio-quick-state { font-size: 10px; font-weight: 800; min-width: 18px; }
+.stage-playing-status { font-size: 10px; color: var(--primary); min-width: 45px; }
+.boss-prompt-audio { display: flex; align-items: center; gap: 8px; font-size: 12px; height: 26px; }
+.boss-prompt-audio button { width: 26px; height: 26px; }
+.sonar-audio { flex-wrap: wrap; }
+.sonar-audio > button:first-child { min-width: 123px; }
+.sonar-audio > button { font-size: 12px; }
+.se-letter h2 { display: flex; align-items: center; justify-content: space-between; }
+.pc-teaching small { font-size: 11px; color: var(--muted-foreground); }
+.audio-enable-control { font-size: 10px; max-width: 180px; }
+.topbar-tools { position: relative; }
+.topbar-tools .audio-enable-control { position: absolute; top: 44px; right: 0; z-index: 20; background: var(--card); white-space: nowrap; box-shadow: var(--shadow-soft); }

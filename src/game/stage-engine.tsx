@@ -16,6 +16,7 @@ import {
   Star,
   Target,
   Zap,
+  Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Difficulty } from "./content";
@@ -26,7 +27,8 @@ import { vocabulary } from "./vocabulary";
 import { TimetablePlay } from "./timetable-trails";
 import { SoundSonar } from "./sound-sonar";
 import { RolePlaySpotlight } from "./role-play-spotlight";
-import { useSpeech } from "./speech";
+import { classroomAudio } from "./audio-manager";
+import { PronounceButton, useSpeech } from "./speech";
 import { speakingPercent } from "./speaking-score";
 import { PhonicsCliffs } from "./phonics-cliffs";
 import { WritingWorkshop } from "./writing-workshop";
@@ -90,6 +92,7 @@ export function StageEngine({
   onExit,
   onNext,
   nextLabel,
+  onRequestTeacher,
 }: {
   stage: StageDefinition;
   title: string;
@@ -117,6 +120,7 @@ export function StageEngine({
   onExit: () => void;
   onNext: () => void;
   nextLabel: string;
+  onRequestTeacher?: () => void;
 }) {
   const tasks = stage.tasks[difficulty];
   const par = stage.par[difficulty] * 1000;
@@ -151,6 +155,7 @@ export function StageEngine({
   const [powerMessage, setPowerMessage] = useState("");
   const [reviewPause, setReviewPause] = useState(false);
   const [childStatus, setChildStatus] = useState<Status>("idle");
+  useEffect(() => { if (childStatus === "wrong") classroomAudio.effect("incorrect"); }, [childStatus]);
   const childCompass = useRef<(() => boolean) | null>(null);
   const childFeather = useRef<(() => void) | null>(null);
   const isListening = stage.mechanic === "sound-sonar";
@@ -272,11 +277,13 @@ export function StageEngine({
   };
   const markCorrect = () => {
     const outcome: TaskOutcome = shieldUsed || featherCredit || tries === 0 ? "first" : "retry";
+    classroomAudio.effect("correct");
     setStatus("correct");
     setOutcomes((current) => [...current, outcome]);
     if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
   };
   const markWrong = (message = "") => {
+    classroomAudio.effect("incorrect");
     if (shieldArmed && !shieldUsed) {
       setShieldUsed(true);
       setShieldArmed(false);
@@ -338,6 +345,7 @@ export function StageEngine({
     setOutcomes((o) => [...o, "revealed"]);
   };
   const recordOutcome = (outcome: TaskOutcome) => {
+    classroomAudio.effect("task");
     if (outcomes[index]) return;
     const nextOutcomes = [...outcomes];
     nextOutcomes[index] = outcome;
@@ -361,6 +369,7 @@ export function StageEngine({
     finish(outcomes);
   };
   const finish = (list: TaskOutcome[]) => {
+    classroomAudio.effect("stage");
     pause(true);
     const time = elapsedBefore.current;
     persist(index, list, time);
@@ -386,6 +395,7 @@ export function StageEngine({
     }
   };
   const gradeSpeaking = (rating: number) => {
+    classroomAudio.effect(rating ? "correct" : "incorrect");
     const scores = [...speakingScores, rating];
     setSpeakingScores(scores);
     if (index < tasks.length - 1) {
@@ -759,6 +769,8 @@ export function StageEngine({
             : `TASK ${index + 1} OF ${tasks.length}`}
         </span>
         <span className="activity-level">{levelLabel}</span>
+        {!isListening && !isSpeaking && !isPhonics && task && <PronounceButton text={task.prompt} label={isWriting ? "writing instructions" : "activity prompt"} speech={speech} />}
+        {speech.speaking && <span className="stage-playing-status" role="status">Playing…</span>}
         {hasSession && (
           <span className="se-student" title="Current student">
             {studentName}
@@ -900,11 +912,15 @@ export function StageEngine({
           onCheck={check}
           container={container}
           easy={difficulty === "easy"}
+          teacherMode={teacherMode}
+          difficultyLabel={levelLabel}
+          {...(onRequestTeacher ? { onRequestTeacher } : {})}
         />
       ) : isTrail && stage.paths ? (
         <TimetablePlay
           key={attempt}
           paths={stage.paths[difficulty]}
+          speech={speech}
           paused={paused}
           container={container}
           lanternClue={clue}
@@ -915,7 +931,7 @@ export function StageEngine({
       ) : isEvidence && letter ? (
         <div className="se-evidence">
           <article className="se-letter" aria-label={`Letter: ${letter.title}`}>
-            <h2>{letter.title}</h2>
+            <h2>{letter.title}<PronounceButton text={letter.sentences.join(" ")} label="reading passage" speech={speech} /></h2>
             <p>
               {letter.sentences.map((sentence, i) => {
                 const show = (clue || answered) && task.evidence?.includes(i);

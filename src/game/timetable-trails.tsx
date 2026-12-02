@@ -3,6 +3,8 @@ import { ArrowRight, Check, Eye, Lightbulb, RotateCcw, Route } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { AcademyModal } from "./shared";
 import { shuffled, type TrailPath } from "./stages";
+import { PronounceButton, type useSpeech } from "./speech";
+import { classroomAudio } from "./audio-manager";
 import type { TaskOutcome } from "./state";
 
 type Slots = (string | null)[];
@@ -20,6 +22,7 @@ export function TimetablePlay({
   registerCompass,
   onScore,
   onDone,
+  speech,
 }: {
   paths: [TrailPath, TrailPath];
   paused: boolean;
@@ -28,6 +31,7 @@ export function TimetablePlay({
   registerCompass: (handler: (() => boolean) | null) => void;
   onScore: (outcomes: TaskOutcome[]) => void;
   onDone: (outcomes: TaskOutcome[]) => void;
+  speech?: ReturnType<typeof useSpeech>;
 }) {
   const [active, setActive] = useState(0);
   const [placed, setPlaced] = useState<Slots[]>(() => paths.map(() => Array(5).fill(null)));
@@ -37,6 +41,7 @@ export function TimetablePlay({
   const [picked, setPicked] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => { speech?.stop(); }, [active, paused]);
   const trays = useMemo(() => paths.map((p) => shuffled(p.answers)), [paths]);
 
   const path = paths[active] ?? paths[0];
@@ -95,6 +100,7 @@ export function TimetablePlay({
         if (hint) hints.push(hint);
       }
     });
+    classroomAudio.effect(hints.length ? "incorrect" : "correct");
     setChecks((c) => c.map((v, i) => (i === active ? attempt : v)));
     setPlaced((p) => update(p, active, row));
     setLocks((l) => update(l, active, lockRow));
@@ -189,7 +195,7 @@ export function TimetablePlay({
       </div>
       <div className="tt-board">
         <div className="tt-clues">
-          <strong>Clues</strong>
+          <strong>Clues</strong>{speech && <PronounceButton text={path.clues.join(" ")} label="schedule sentences" speech={speech} />}
           <ul>
             {path.clues.map((c) => (
               <li key={c}>{c}</li>

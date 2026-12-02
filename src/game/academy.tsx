@@ -15,6 +15,7 @@ import {
   Music2,
   Settings,
   Sparkles,
+  Square,
   Star,
   Telescope,
   Trophy,
@@ -39,7 +40,7 @@ import {
   totalStars,
   type GameState,
 } from "./state";
-import { useAcademy, useClassroomMusic } from "./use-academy";
+import { useAcademy } from "./use-academy";
 import { AcademyModal, Stars, StoryPanel } from "./shared";
 import { ClassroomMap } from "./map";
 import { LearningMenu } from "./learning";
@@ -74,6 +75,10 @@ import {
 } from "./boss-progress";
 
 import { Epilogue, CanDoAssessment, ChapterComplete } from "./chapter-views";
+import { AudioSettingsPanel } from "./audio-panel";
+import { classroomAudio, type MusicScene } from "./audio-manager";
+import { audioPreferences } from "./audio-settings";
+import { useAudioSnapshot } from "./speech";
 import { chapterFinished, continueDestination, viewEpilogue, chooseConfidence, submitReflection, resetReflection } from "./chapter";
 
 type View =
@@ -136,6 +141,9 @@ export function Academy() {
   const student = activeProfile(app);
   const chapterContext = useRef("");
   const [chapterPreview, setChapterPreview] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const audioSnapshot = useAudioSnapshot();
+  const audioProgress = useRef<{ context: string; transactions: number; achievements: number; hp: number; mood: string; bossStatus: string; chapter: boolean } | null>(null);
   const [teacherMode, setTeacherMode] = useState(false);
   const [rewardPreview, setRewardPreview] = useState(false);
   const [celebrationQueue, setCelebrationQueue] = useState<{ id: AchievementId; teacherGranted: boolean }[]>([]);
@@ -156,12 +164,32 @@ export function Academy() {
   const [hint, setHint] = useState(false);
   const [earnedPower, setEarnedPower] = useState(false);
   const [stageDirty, setStageDirty] = useState(false);
-  useClassroomMusic(
-    state.music && !["epilogue", "assessment", "chapterComplete"].includes(view),
-    state.volume,
-    view === "bossBattle" && state.bossSession?.status === "in-progress" &&
-      bossMoodFor(state.bossSession.hp, state.bossSession.current) === "rage",
-  );
+  useEffect(() => classroomAudio.mount(), []);
+  useEffect(() => { if (ready) classroomAudio.configure(audioPreferences(state)); }, [ready, state.masterSound, state.narration, state.music, state.soundEffects, state.voiceURI, state.speechVolume, state.volume, state.effectsVolume, state.speechRate]);
+  useEffect(() => {
+    if (!ready || !audioSnapshot.voices.length) return;
+    const selected = audioSnapshot.voices.find(voice => voice.voiceURI === state.voiceURI) ?? audioSnapshot.voices[0];
+    if (selected && state.voiceURI !== selected.voiceURI) setState(s => ({ ...s, voiceURI: selected.voiceURI }));
+  }, [ready, audioSnapshot.voices, state.voiceURI]);
+  useEffect(() => {
+    classroomAudio.stopSpeech();
+    const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage", "activity", "story", "result"].includes(view) ? "stage" : "map";
+    classroomAudio.setScene(scene);
+  }, [view, app.activeProfileId, state.difficulty, stageId]);
+  useEffect(() => { if (audioOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, modal, managementPanel]);
+  useEffect(() => {
+    const context = `${app.activeProfileId}:${state.difficulty}`;
+    const next = { context, transactions: state.rewards.transactions.length, achievements: state.rewards.achievements.length, hp: state.bossSession?.hp ?? 225, mood: state.bossSession ? bossMoodFor(state.bossSession.hp, state.bossSession.current) : "full", bossStatus: state.bossSession?.status ?? "none", chapter: chapterFinished(state) };
+    const previous = audioProgress.current;
+    audioProgress.current = next;
+    if (!previous || previous.context !== context) return;
+    if (next.chapter && !previous.chapter) classroomAudio.effect("chapter");
+    else if (next.bossStatus === "victory" && previous.bossStatus !== "victory") classroomAudio.effect("victory");
+    else if (next.achievements > previous.achievements) classroomAudio.effect("achievement");
+    else if (next.mood === "rage" && previous.mood !== "rage") classroomAudio.effect("rage");
+    else if (next.hp < previous.hp) classroomAudio.effect("boss-hit");
+    else if (next.transactions > previous.transactions) classroomAudio.effect("power");
+  }, [state.rewards.transactions.length, state.rewards.achievements.length, state.bossSession, state.chapter.completedAt, app.activeProfileId, state.difficulty]);
   useEffect(() => {
     if (!stageElement) return;
     const resize = () => {
@@ -421,7 +449,10 @@ export function Academy() {
         <h1>Sky Academy</h1>
         <p>Open on a desktop or classroom display.</p>
       </div>
-      <div className="game-stage" ref={setStageElement}>
+      <div className="game-stage" ref={setStageElement} onClickCapture={event => {
+        const target = event.target;
+        if (target instanceof Element && target.closest(".difficulty-options button, .vocabulary-filter button")) classroomAudio.effect("selection");
+      }}>
         <header className="topbar">
           <Button
             variant="ghost"
@@ -469,23 +500,17 @@ export function Academy() {
             <Button
               variant="ghost"
               size="icon"
-              title={state.music ? "Turn music off" : "Turn music on"}
-              aria-label={state.music ? "Turn music off" : "Turn music on"}
-              aria-pressed={state.music}
-              onClick={() => setState((s) => ({ ...s, music: !s.music }))}
+              title={state.masterSound ? "Mute classroom sound" : "Unmute classroom sound"}
+              aria-label={state.masterSound ? "Mute classroom sound" : "Unmute classroom sound"}
+              aria-pressed={!state.masterSound}
+              onClick={() => setState(s => ({ ...s, masterSound: !s.masterSound }))}
             >
-              {state.music ? <Music2 /> : <VolumeX />}
+              {state.masterSound ? <Volume2 /> : <VolumeX />}
             </Button>
-            <Volume2 size={16} className="volume-symbol" />
-            <input
-              className="volume-slider"
-              aria-label="Music volume"
-              type="range"
-              min={0}
-              max={100}
-              value={state.volume}
-              onChange={(e) => setState((s) => ({ ...s, volume: Number(e.target.value) }))}
-            />
+            <span className="audio-quick-state">{state.masterSound ? "On" : "Off"}</span>
+            <Button variant="ghost" size="icon" title="Audio Settings" aria-label="Audio Settings" onClick={() => setAudioOpen(true)}><Music2 /></Button>
+            {audioSnapshot.speaking && <Button variant="ghost" size="icon" title="Stop Audio" aria-label="Stop Audio" onClick={classroomAudio.stopAll}><Square /></Button>}
+            {ready && state.masterSound && audioSnapshot.needsGesture && <Button className="audio-enable-control" variant="outline" size="sm" onClick={() => void classroomAudio.enable()}><Volume2 /> Enable classroom audio</Button>}
             <span className="topbar-divider short" />
             <Button
               variant="ghost"
@@ -667,6 +692,7 @@ export function Academy() {
                   rewards: recordRecovery(s.rewards, activityId, s.difficulty, Date.now()),
                 }))
               }
+              onRequestTeacher={() => openPanel("pin")}
               onDirty={setStageDirty}
               onExit={() => setView("map")}
               onNext={() => (stageId < 8 ? visitLesson(stageId + 1) : visitBoss())}
@@ -948,6 +974,7 @@ export function Academy() {
             Chapter 2 — coming later <LockIcon />
           </span>
         </footer>
+        <AudioSettingsPanel settings={audioPreferences(state)} onChange={patch => setState(s => ({ ...s, ...patch }))} open={audioOpen} onClose={() => setAudioOpen(false)} container={stageElement} teacherMode={teacherMode} />
         <AcademyModal
           title={modal === "settings" ? "Classroom settings" : "Leave this activity?"}
           description={
@@ -963,35 +990,7 @@ export function Academy() {
         >
           {modal === "settings" && (
             <div className="settings-content">
-              <div className="setting-row">
-                <div>
-                  <strong>Background music</strong>
-                  <small>A gentle academy melody</small>
-                </div>
-                <Button
-                  variant={state.music ? "adventure" : "outline"}
-                  aria-pressed={state.music}
-                  onClick={() => setState((s) => ({ ...s, music: !s.music }))}
-                >
-                  {state.music ? <Music2 /> : <VolumeX />}
-                  {state.music ? "On" : "Off"}
-                </Button>
-              </div>
-              <div className="setting-row">
-                <label htmlFor="settings-volume">
-                  <strong>Music volume</strong>
-                  <small>{state.volume}%</small>
-                </label>
-                <input
-                  id="settings-volume"
-                  aria-label="Settings music volume"
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={state.volume}
-                  onChange={(e) => setState((s) => ({ ...s, volume: Number(e.target.value) }))}
-                />
-              </div>
+              <div className="setting-row"><div><strong>Classroom audio</strong><small>English voices, gentle music and sound effects</small></div><Button variant="outline" onClick={() => { setModal(null); setAudioOpen(true); }}><Volume2 /> Audio Settings</Button></div>
               <div className="setting-difficulty">
                 <strong>Class difficulty</strong>
                 <div>

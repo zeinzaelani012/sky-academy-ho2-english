@@ -190,9 +190,10 @@ export function PhonicsCliffs({
               The letters <b>sh</b> work together to make one sound.
             </p>
             <p>Listen for the sound at the beginning or end of a word.</p>
+            <small>These are whole-word models. Browser voices may vary; your teacher can model the sh and s sounds.</small>
           </div>
           <div className="pc-demo" role="group" aria-label="Demonstration words">
-            {["ship", "fish", "sun", "bus"].map((word) => (
+            {["ship", "shop", "fish", "sun", "sock"].map((word) => (
               <Button
                 key={word}
                 variant="outline"

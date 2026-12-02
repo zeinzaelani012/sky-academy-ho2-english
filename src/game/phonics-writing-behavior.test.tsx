@@ -15,6 +15,7 @@ const speech = {
   speaking: "",
   error: "",
   paused: false,
+  status: "idle" as const,
   speak: vi.fn(),
   stop: vi.fn(),
   pause: vi.fn(),

@@ -13,6 +13,7 @@ const speech = {
   speaking: "",
   error: "",
   paused: false,
+  status: "idle" as const,
   speak: vi.fn(),
   stop: vi.fn(),
   pause: vi.fn(),
@@ -122,8 +123,9 @@ describe("System speech lifecycle", () => {
     const view = render(<Harness />);
     fireEvent.click(screen.getByText("Replay"));
     fireEvent.click(screen.getByText("Replay"));
-    expect(cancel).toHaveBeenCalledTimes(2);
-    expect(speak.mock.calls[1]?.[0]).toMatchObject({
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(speak.mock.calls[0]?.[0]).toMatchObject({
       text: "Math is at ten.",
       rate: 0.65,
       voice: selected,

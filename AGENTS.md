@@ -40,7 +40,8 @@ use the editor.
 - Scale a 1440×810 stage from viewport dimensions and fullscreen-change events, so every desktop view retains stable control geometry without page scrolling.
 
 - Keep narrative art, vocabulary, and guide content in browser-safe typed catalogues and use a shared image wrapper with alt text and load-failure icons, so every classroom view stays accessible and assets are reusable.
-- Use browser SpeechSynthesis only for pronunciation and keep selected voice and volume in validated global classroom settings, so backups remain compatible and speech never records students.
+- Only `audio-manager.ts` owns Web Speech/Web Audio, gesture initialization, voice loading, ducking, effect throttling and lifecycle cleanup; hooks delegate so sounds never overlap or affect scoring.
+- Validate audio preferences globally through `audio-settings.ts`, separate from profile progress, so settings and older backups preserve all learning records.
 - Fully authored stages live in `src/game/stages.ts` and run through the shared `StageEngine` (view "stage"); un-migrated islands keep the legacy single-question flow until their data is written, so stages can be replaced one at a time.
 - Stage scoring (1 / 0.5 / 0 per task, stars at 70% and 90%) lives in pure helpers in `state.ts` so it is unit-tested and best results only ever increase.
 - New stage mechanics plug into `StageEngine` by `mechanic`; batch-checked mechanics (Timetable Trails) own their play state in a sub-component and hand ordered outcomes back, so results/scoring stay shared.

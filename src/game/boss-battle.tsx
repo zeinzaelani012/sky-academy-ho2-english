@@ -49,35 +49,11 @@ import {
 import { bossArt, narrativeArt } from "./illustrations";
 import { ArtImage } from "./art-image";
 import { AcademyModal, StoryPanel } from "./shared";
-import { useSpeech } from "./speech";
+import { classroomAudio } from "./audio-manager";
+import { openListeningScript } from "./listening-script";
+import { PronounceButton, useSpeech } from "./speech";
 import { powerUps, type PowerUpId, type RewardState } from "./rewards";
 import { PowerIcon } from "./reward-views";
-
-export function playBossVictory(volume: number): void {
-  if (volume <= 0) return;
-  try {
-    const Audio = window.AudioContext;
-    const audio = new Audio();
-    const now = audio.currentTime;
-    [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      const start = now + index * 0.13;
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime((volume / 100) * 0.12, start + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
-      oscillator.connect(gain);
-      gain.connect(audio.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.38);
-    });
-    window.setTimeout(() => void audio.close(), 1100);
-  } catch {
-    // The visual victory remains complete when a browser blocks synthesized audio.
-  }
-}
 
 export function BossBriefing({
   difficulty,
@@ -122,14 +98,17 @@ function BossListening({
   teacherMode,
   speech,
   onReveal,
+  difficulty,
 }: {
   task: BossTask;
   item: BossItemProgress;
   teacherMode: boolean;
   speech: ReturnType<typeof useSpeech>;
   onReveal: () => void;
+  difficulty: Difficulty;
 }) {
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [tabBlocked, setTabBlocked] = useState(false);
   if (!task.script) return null;
   return (
     <div className="boss-listening" role="group" aria-label="Listening controls">
@@ -137,6 +116,8 @@ function BossListening({
       <Button variant="outline" size="sm" disabled={!speech.available} onClick={() => speech.speak(task.script ?? "", 0.58)}><Volume2 /> Slow replay</Button>
       <Button variant="outline" size="sm" disabled={!speech.speaking} onClick={speech.stop}><Square /> Stop</Button>
       {teacherMode && <Button variant="outline" size="sm" aria-expanded={scriptOpen || item.answerRevealed} onClick={() => { setScriptOpen((value) => !value); onReveal(); }}><FileText /> {scriptOpen || item.answerRevealed ? "Hide script" : "Teacher script"}</Button>}
+      {teacherMode && <Button variant="outline" size="sm" onClick={() => { if (!openListeningScript("Muddle Observatory", Number(task.id.match(/\d+$/)?.[0] ?? 1), task.script ?? "", difficulties.find(level => level.id === difficulty)?.level ?? "Selected classroom difficulty")) setTabBlocked(true); }}><FileText /> Open Listening Script</Button>}
+      {tabBlocked && <p role="status">The new tab was blocked. Use Teacher script to read the announcement here.</p>}
       <span role="status">{!speech.available ? "Audio unavailable — the teacher can open and read the hidden script." : speech.error || (speech.speaking ? "Playing…" : "Audio starts only when you press a button.")}</span>
       {(scriptOpen || item.answerRevealed) && teacherMode && <blockquote className="boss-script">{task.script}</blockquote>}
     </div>
@@ -276,7 +257,7 @@ export function BossBattle({
   }, [session.attack, session.battleId, onUpdate]);
 
   const updateWithSound = (next: BossSession) => {
-    if (next.status === "victory" && session.status !== "victory") playBossVictory(musicVolume);
+    if (next !== session && next.hp === session.hp && next.items[session.current]?.attempts !== item.attempts) classroomAudio.effect("incorrect");
     onUpdate(next);
   };
   const submit = (values: string[]) => {
@@ -328,8 +309,8 @@ export function BossBattle({
         <div className="boss-question-panel">
           <div className="boss-task-heading"><span>{task.kind === "speaking" ? "Teacher-rated speaking" : task.script ? "Listen, then answer" : task.kind === "arrange" ? "Build the sentence" : task.kind === "multi-select" ? "Select every correct answer" : task.kind === "sort" ? "Sort every word" : "Your counter"}</span>{session.current < 11 && <small><KeyRound /> Final Timetable Seal active through Item 12</small>}</div>
           {task.display && <article className="boss-display"><h2>{task.display.title}</h2>{task.display.lines.map((line) => <p key={line}>{line}</p>)}</article>}
-          <h1>{task.prompt}</h1>
-          {task.script && <BossListening task={task} item={item} teacherMode={teacherMode} speech={speech} onReveal={() => onUpdate(revealBossAnswer(session))} />}
+          <h1>{task.prompt}</h1>{!task.script && <div className="boss-prompt-audio"><PronounceButton text={task.prompt} label="boss prompt" speech={speech} />{speech.speaking && <span role="status">Playing…</span>}</div>}
+          {task.script && <BossListening difficulty={difficulty} task={task} item={item} teacherMode={teacherMode} speech={speech} onReveal={() => onUpdate(revealBossAnswer(session))} />}
           {item.powerUps.includes("golden-quill") && <div className="boss-quill-support"><Sparkles /><span><strong>Golden Quill organisation support</strong>Plan the subject first, then the verb and details. Check each required part before submitting. No words are written for you.</span></div>}
           {item.answerRevealed && <div className="boss-answer-key"><Eye /><span><strong>Teacher answer key</strong>{answerText}</span></div>}
           <BossTaskInput key={`${session.battleId}-${session.current}-${item.attempts}-${item.powerUps.includes("second-chance-feather")}`} task={task} item={item} speech={speech} teacherMode={teacherMode} disabled={locked} onSubmit={submit} onRate={rate} onReveal={() => onUpdate(revealBossAnswer(session))} />

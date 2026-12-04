@@ -1,5 +1,7 @@
 # Reusable stage engine
 
+- [x] Generate six matching power-up illustrations and connect inventory, dashboard, stage and boss displays; verified image loading at both desktop sizes, teacher-granted inventory, Hint Lantern use/spending/readback and 19 reward regression tests.
+
 - [x] Phase 13: reviewed release blockers; preserved the installed learning/save/reward rules and all 294 authored tasks.
 - [x] Phase 13: classroom polish and teacher-gated printable Teacher Guide from Help and Teacher Mode, including blocked-tab print fallback.
 - [x] Phase 13: 204 automated tests, six full journeys, desktop/fullscreen/backup/audio/replay/asset smoke checks; RC1 release notes and quick start in CHAPTER_1_RELEASE_NOTES.md. Classroom-device sound/printing, other engines and human review are explicitly Not Tested, not confirmed blockers.

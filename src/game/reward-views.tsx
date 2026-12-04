@@ -1,15 +1,10 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   ArrowLeft,
-  Bell,
   Check,
   Compass,
-  Feather,
-  Lightbulb,
   LockKeyhole,
-  PenLine,
   RotateCcw,
-  Shield,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -35,18 +30,11 @@ import {
   type RewardState,
 } from "./rewards";
 import { AcademyModal } from "./shared";
+import { ArtImage } from "./art-image";
+import { powerUpArt } from "./power-up-art";
 
-const icons = {
-  "star-shield": Shield,
-  "hint-lantern": Lightbulb,
-  "second-chance-feather": Feather,
-  "time-bell": Bell,
-  "word-compass": Compass,
-  "golden-quill": PenLine,
-};
 export function PowerIcon({ id, size = 24 }: { id: PowerUpId; size?: number }) {
-  const Icon = icons[id];
-  return <Icon size={size} aria-hidden="true" />;
+  return <span className={`power-art power-art-${size}`}><ArtImage art={powerUpArt[id]} square eager className="power-art-image" /></span>;
 }
 const dateLabel = (timestamp: number) =>
   new Date(timestamp).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -124,7 +112,7 @@ export function InventoryView({
             }) : <p className="empty-note">Your first earned reward will appear here.</p>}
           </section>
           <aside className="recovery-card">
-            <Feather size={30} />
+            <PowerIcon id="second-chance-feather" size={42} />
             <h2>Second Chance Feather</h2>
             <strong>{recoveryProgress(state.rewards)} of 3 recoveries</strong>
             <progress max={3} value={recoveryProgress(state.rewards)} />

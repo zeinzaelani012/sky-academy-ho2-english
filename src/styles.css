@@ -4493,12 +4493,11 @@
   justify-content: space-between;
 }
 .inventory-power-icon {
-  width: 46px;
-  height: 46px;
+  width: 84px;
+  height: 84px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: var(--reward-soft);
+  border-radius: 8px;
   color: var(--reward);
 }
 .inventory-quantity {
@@ -4886,7 +4885,7 @@
 }
 .power-panel-list article {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -4900,6 +4899,34 @@
 .power-panel-list article > svg {
   color: var(--reward);
 }
+.power-art {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+.power-art-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.power-art-18 { width: 18px; height: 18px; }
+.power-art-19 { width: 19px; height: 19px; }
+.power-art-30 { width: 30px; height: 30px; }
+.power-art-34 { width: 34px; height: 34px; }
+.power-art-38 { width: 38px; height: 38px; }
+.power-art-42 { width: 42px; height: 42px; }
+.inventory-power-icon > .power-art { width: 84px; height: 84px; }
+.power-panel-list article > .power-art { width: 44px; height: 44px; }
+.power-confirm > .power-art,
+.how-earn-content > .power-art { width: 96px; height: 96px; }
+.power-item > .power-art { width: 30px; height: 30px; padding: 0; grid-row: 1; grid-column: 1; }
+.recovery-card > .power-art { width: 64px; height: 64px; margin: 0 0 8px; }
+.power-art-image.art-fallback { color: var(--reward); }
+.power-art-image.art-fallback svg { max-width: 65%; max-height: 65%; }
 .power-panel-list strong {
   font-size: 13px;
 }

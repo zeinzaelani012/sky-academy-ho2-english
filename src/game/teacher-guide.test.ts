@@ -27,4 +27,10 @@ describe('local Teacher Guide printing', () => {
     expect(openTeacherGuide()).toBe(false);
     open.mockRestore();
   });
+  it('covers both chapters, direct Chapter 2 start, and multi-chapter backups', () => {
+    const html = teacherGuideDocument();
+    for (const text of ['Chapter 1: My Classes', 'Chapter 2: Finding Things', 'Muddle Master', 'Clutter Magpie', 'Final Timetable Seal', 'Final Satchel Seal', 'without completing Chapter 1', 'lake/rake', 'lights/right', 'Thing | Where?', 'Guest Cottage welcome note', 'Echo Courtyard', 'Chapter 1-only backups', 'Merge', 'Replace all data', 'all 588 tasks', 'Print Teacher Guide'])
+      expect(html).toContain(text.replace(/&/g, '&amp;'));
+    expect(html).not.toMatch(/all 294 tasks|Chapter 1 Release Candidate/);
+  });
 });

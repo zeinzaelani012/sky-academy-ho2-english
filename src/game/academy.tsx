@@ -186,7 +186,7 @@ export function Academy() {
     classroomAudio.stopSpeech();
     const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage"].includes(view) ? "stage" : "map";
     classroomAudio.setScene(scene);
-  }, [view, app.activeProfileId, state.difficulty, stageId]);
+  }, [view, app.activeProfileId, state.difficulty, stageId, ch2Order, chapterId]);
   useEffect(() => { if (audioOpen || auditOpen || overviewOpen || guideOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, overviewOpen, guideOpen, modal, managementPanel]);
   const activeBoss = chapterId === "ch2" ? ch2.bossSession : state.bossSession;
   const activeChapterDone = chapterId === "ch2" ? chapterTwoFinished(ch2) : chapterFinished(state);
@@ -1030,7 +1030,7 @@ export function Academy() {
         <AcademyModal
           title={modal === "settings" ? "Classroom settings" : modal === "help" ? "Classroom help" : "Leave this activity?"}
           description={
-            modal === "help" ? "Sky Academy: My Classes · Chapter 1" : modal === "settings"
+            modal === "help" ? (chapterId === "ch2" ? "Sky Academy: Finding Things · Chapter 2" : "Sky Academy: My Classes · Chapter 1") : modal === "settings"
               ? "Make the classroom feel just right."
               : view === "bossBattle"
                 ? "Your exact item, HP, attempts, and power-ups are saved. Return whenever your class is ready."

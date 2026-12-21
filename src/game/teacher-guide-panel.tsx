@@ -4,7 +4,7 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { BookOpen, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AcademyModal } from './shared';
-import { openTeacherGuide, teacherGuide, teacherQuickStart, type GuideSection } from './teacher-guide';
+import { openTeacherGuide, teacherGuide, teacherGuideEdition, teacherGuideFacts, teacherGuideTitle, teacherQuickStart, type GuideSection } from './teacher-guide';
 
 function GuideContent({ section }: { section: GuideSection }) {
   return <section><h2>{section.title}</h2>{section.paragraphs.map(p => <p key={p}>{p}</p>)}<ul>{section.items.map(item => <li key={item}>{item}</li>)}</ul></section>;
@@ -22,7 +22,7 @@ export function TeacherGuidePanel({ open, teacherMode, onClose, container }: {
     } else if (!openTeacherGuide()) setFallback(true);
   };
   return <>
-    <AcademyModal title="Teacher Guide" description="Sky Academy: My Classes · Chapter 1" open={open} onClose={onClose} container={container}>
+    <AcademyModal title="Teacher Guide" description="Sky Academy · Chapter 1: My Classes · Chapter 2: Finding Things" open={open} onClose={onClose} container={container}>
       <div className="teacher-guide-panel">
         <div className="guide-toolbar"><span><BookOpen size={18} /> Classroom reference</span><Button variant="adventure" onClick={print}><Printer /> Print Teacher Guide</Button></div>
         {fallback && <p className="guide-print-status" role="status">The new tab was blocked. Select Print Teacher Guide again to print only the guide from this window.</p>}
@@ -32,11 +32,11 @@ export function TeacherGuidePanel({ open, teacherMode, onClose, container }: {
             <Tabs.Trigger value="quickstart" asChild><Button variant="ghost">Quick start</Button></Tabs.Trigger>
             {teacherGuide.map(section => <Tabs.Trigger key={section.id} value={section.id} asChild><Button variant="ghost">{section.title}</Button></Tabs.Trigger>)}
           </Tabs.List>
-          <Tabs.Content value="quickstart" className="guide-reading" tabIndex={0}><h2>Five-step quick start</h2><ol>{teacherQuickStart.map(step => <li key={step}>{step}</li>)}</ol><p>Chapter 1 Release Candidate · 2 December 2026</p><p>294 tasks · 6 free supports · 14 achievements</p><p>Browser voices, physical printing, projector sound, and other browser engines need a classroom-device check. This is not a fully offline or mobile version.</p></Tabs.Content>
+          <Tabs.Content value="quickstart" className="guide-reading" tabIndex={0}><h2>Five-step quick start</h2><ol>{teacherQuickStart.map(step => <li key={step}>{step}</li>)}</ol><p>{teacherGuideEdition}</p>{teacherGuideFacts.map(fact => <p key={fact}>{fact}</p>)}</Tabs.Content>
           {teacherGuide.map(section => <Tabs.Content key={section.id} value={section.id} className="guide-reading" tabIndex={0}><GuideContent section={section} /></Tabs.Content>)}
         </Tabs.Root>
       </div>
     </AcademyModal>
-    {fallback && createPortal(<article className="teacher-guide-print-root"><h1>Sky Academy: My Classes — Chapter 1</h1><p>Teacher Guide · Chapter 1 Release Candidate · 2 December 2026</p><h2>Five-step quick start</h2><ol>{teacherQuickStart.map(step => <li key={step}>{step}</li>)}</ol>{teacherGuide.map(section => <GuideContent key={section.id} section={section} />)}</article>, document.body)}
+    {fallback && createPortal(<article className="teacher-guide-print-root"><h1>{teacherGuideTitle}</h1><p>{teacherGuideEdition}</p><h2>Five-step quick start</h2><ol>{teacherQuickStart.map(step => <li key={step}>{step}</li>)}</ol>{teacherGuideFacts.map(fact => <p key={fact}>{fact}</p>)}{teacherGuide.map(section => <GuideContent key={section.id} section={section} />)}</article>, document.body)}
   </>;
 }

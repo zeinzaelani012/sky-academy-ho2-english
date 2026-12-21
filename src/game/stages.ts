@@ -44,7 +44,21 @@ export interface WritingSpec {
 }
 
 /** One auto-graded task. For picture tasks, `answer` and `distractors` are vocabulary ids. */
+/** A small "item relation place" picture, e.g. soap on counter. */
+export interface TaskScene {
+  relation: "in" | "on" | "under" | "next to" | "behind" | "between";
+  item: string;
+  place: string;
+  plural?: boolean;
+}
 export interface StageTask {
+  /** Stable content id; also used as the saved activity id when present. */
+  id?: string;
+  /** Picture Pack stages: render this task as word tiles instead of picture cards. */
+  view?: "tiles";
+  /** Evidence Explorer: index into the stage's passages for this difficulty. */
+  passage?: number;
+  scene?: TaskScene;
   prompt: string;
   /** Sentence Bridge: an optional question line shown above the broken sentence. */
   lead?: string;
@@ -99,7 +113,21 @@ export interface TrailPath {
   marker?: { afterSlot: number; label: string };
   reminder?: string;
 }
+export interface PictureCard {
+  id: string;
+  word: string;
+  image: string;
+  alt: string;
+}
 export interface StageDefinition {
+  /** Toolbar/story label; defaults to the Chapter 1 island number. */
+  badge?: string;
+  /** Picture Pack cards; defaults to the Chapter 1 vocabulary. */
+  pictures?: PictureCard[];
+  packLabel?: string;
+  passages?: Record<Difficulty, StageLetter[]>;
+  /** Save sessions under each task's id instead of the Chapter 1 "stage-index" keys. */
+  keyByTaskId?: boolean;
   id: number;
   mechanic: StageMechanic;
   mechanicName: string;

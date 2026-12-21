@@ -48,8 +48,9 @@ import { activeChapterId, activeProfile, chapterTwoProgress, exportBackup, setAc
 import { ChapterHub, type ChapterSummary } from "./chapter-hub";
 import { ChapterTwoMap, ChapterTwoPrologue } from "./chapter-two-map";
 import { ChapterTwoLearningMenu } from "./chapter-two-learning";
+import { ChapterTwoStageView } from "./chapter-two-stage-view";
 import { chapterTwo, chapterTwoAsset, chapterTwoStagePlayable, type ChapterTwoStage } from "./chapter-content/chapter-two";
-import { chapterTwoStars, type ChapterId } from "./chapter-two-progress";
+import { chapterTwoStageUnlocked, chapterTwoStars, type ChapterId } from "./chapter-two-progress";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
 import { ArtImage } from "./art-image";
@@ -159,6 +160,7 @@ export function Academy() {
   const [guideRequested, setGuideRequested] = useState(false);
   const [view, setView] = useState<View>("dashboard");
   const [stageId, setStageId] = useState(1);
+  const [ch2Order, setCh2Order] = useState(1);
   const [tab, setTab] = useState("Vocabulary");
   const [modal, setModal] = useState<Modal>(null);
   const [pendingView, setPendingView] = useState<View>("dashboard");
@@ -373,7 +375,14 @@ export function Academy() {
       );
       return;
     }
-    if (action === "stages") {
+    if (action === "stages" && chapterId === "ch2") {
+      setApp((a) => updateChapterTwo(a, (p) => ({ ...p, unlockAll: !p.unlockAll })));
+      setToast(
+        ch2.unlockAll
+          ? "Normal Chapter 2 stage progression restored. Completed progress is kept."
+          : "All Chapter 2 stages unlocked for this student and difficulty. No completion awarded.",
+      );
+    } else if (action === "stages") {
       setState((s) => ({ ...s, unlockAll: !s.unlockAll }));
       setToast(
         state.unlockAll
@@ -404,9 +413,20 @@ export function Academy() {
     setToast("Classroom backup exported with all students and difficulties.");
   };
   const openChapterTwoStage = (stage: ChapterTwoStage) => {
-    if (chapterTwoStagePlayable(stage, state.difficulty)) return;
-    setComingSoon(stage);
+    if (!chapterTwoStageUnlocked(stage.order, ch2)) {
+      const previous = chapterTwo.stages.find((s) => s.order === stage.order - 1);
+      setToast(`Complete Stage ${stage.order - 1}${previous ? `: ${previous.title}` : ""} to unlock this stage.`);
+      return;
+    }
+    if (!chapterTwoStagePlayable(stage, state.difficulty)) {
+      setView("map");
+      setComingSoon(stage);
+      return;
+    }
+    setCh2Order(stage.order);
+    setView("stage");
   };
+  const ch2Stage = chapterTwo.stages.find((s) => s.order === ch2Order);
   const openLearning = (nextTab = "Vocabulary") => {
     setTab(nextTab);
     go("learning");
@@ -665,7 +685,49 @@ export function Academy() {
               </div>
             </StoryPanel>
           )}
-          {view === "stage" && lesson && engineStages[stageId] && (
+          {view === "stage" && chapterId === "ch2" && ch2Stage && (
+            <ChapterTwoStageView
+              key={`ch2-${ch2Order}-${student.id}-${state.difficulty}`}
+              stage={ch2Stage}
+              progress={ch2}
+              difficulty={state.difficulty}
+              levelLabel={`${difficulty?.name ?? ""} ${difficulty?.level ?? ""}`}
+              studentName={student.name}
+              teacherMode={teacherMode}
+              rewards={state.rewards}
+              rewardPreview={rewardPreview && teacherMode}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              container={stageElement}
+              onProgress={(update) => setApp((a) => updateChapterTwo(a, update))}
+              onRewards={(update) => setState((s) => ({ ...s, rewards: update(s.rewards) }))}
+              onSpendPower={(id: PowerUpId, source) => {
+                if (rewardPreview && teacherMode) {
+                  setToast(`Teacher preview: ${id} applied without changing inventory.`);
+                  return;
+                }
+                setState((s) => ({
+                  ...s,
+                  rewards: spendPowerUp(
+                    s.rewards,
+                    id,
+                    source,
+                    Date.now(),
+                    `spend:${source}:${id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+                  ),
+                }));
+              }}
+              onDirty={setStageDirty}
+              onExit={() => setView("map")}
+              onNextStage={(order) => {
+                const nextStage = chapterTwo.stages.find((s) => s.order === order);
+                if (nextStage) openChapterTwoStage(nextStage);
+                else setView("map");
+              }}
+              onRequestTeacher={() => openPanel("pin")}
+            />
+          )}
+          {view === "stage" && chapterId === "ch1" && lesson && engineStages[stageId] && (
             <StageEngine
               key={`${stageId}-${state.difficulty}`}
               stage={engineStages[stageId]}

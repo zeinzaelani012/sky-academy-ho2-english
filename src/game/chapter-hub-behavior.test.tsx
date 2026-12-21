@@ -4,6 +4,7 @@ import { Academy } from "./academy";
 import { ChapterHub } from "./chapter-hub";
 import { ChapterTwoLearningMenu } from "./chapter-two-learning";
 import { STORAGE_KEY } from "./state";
+import { chapterTwo } from "./chapter-content/chapter-two";
 
 afterEach(() => {
   cleanup();
@@ -79,7 +80,9 @@ it("enters Chapter 2 from the hub, saves the prologue, and shows coming-soon for
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getByRole("button", { name: /Let’s find everything/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /1\. Cottage Washroom & Yard/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^5\. .* — locked$/ }));
+  expect(await screen.findByText(/to unlock this stage/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${chapterTwo.boss.name} at`) }));
   expect(
     await screen.findByRole("dialog", { name: "Coming in next build phase" }),
   ).toBeInTheDocument();

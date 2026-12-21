@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -61,9 +61,11 @@ export function formatTime(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+const pictureCards = (stage: StageDefinition) =>
+  stage.pictures ?? vocabulary.map((v) => ({ id: v.id, word: v.word, image: v.image, alt: v.alt }));
 const label = (stage: StageDefinition, value: string) =>
   stage.mechanic === "picture-pack"
-    ? (vocabulary.find((v) => v.id === value)?.word ?? value)
+    ? (pictureCards(stage).find((v) => v.id === value)?.word ?? value)
     : value;
 
 export function StageEngine({
@@ -94,6 +96,7 @@ export function StageEngine({
   onNext,
   nextLabel,
   onRequestTeacher,
+  renderAside,
 }: {
   stage: StageDefinition;
   title: string;
@@ -122,6 +125,7 @@ export function StageEngine({
   onNext: () => void;
   nextLabel: string;
   onRequestTeacher?: () => void;
+  renderAside?: (task: StageTask) => ReactNode;
 }) {
   const tasks = stage.tasks[difficulty];
   const par = stage.par[difficulty] * 1000;
@@ -168,7 +172,6 @@ export function StageEngine({
   const speech = useSpeech(voiceURI, speechVolume);
   const isEvidence = stage.mechanic === "evidence-explorer";
   const isTrail = stage.mechanic === "timetable-trails";
-  const letter = stage.letters?.[difficulty];
   const elapsedBefore = useRef(0);
   const runningSince = useRef<number | null>(null);
   const [, setTick] = useState(0);
@@ -176,6 +179,13 @@ export function StageEngine({
     elapsedBefore.current + (runningSince.current === null ? 0 : Date.now() - runningSince.current);
   const [finalTime, setFinalTime] = useState(0);
   const task: StageTask | undefined = tasks[index];
+  const letter = stage.passages?.[difficulty][task?.passage ?? 0] ?? stage.letters?.[difficulty];
+  const badge = stage.badge ?? `ISLAND 0${stage.id}`;
+  const pack = stage.packLabel ?? "Backpack";
+  const cards = pictureCards(stage);
+  const showCards = stage.mechanic === "picture-pack" && task?.view !== "tiles";
+  const activityId = (i: number) =>
+    (stage.keyByTaskId ? tasks[i]?.id : undefined) ?? stageActivityId(stage.id, i);
   const dirty = phase === "play";
   useEffect(() => {
     onDirty(dirty);
@@ -214,7 +224,7 @@ export function StageEngine({
   const persist = (current: number, nextOutcomes: TaskOutcome[], elapsedValue = elapsed()) => {
     if (!hasSession) return;
     const locks = isTrail ? trailCheckpoint.current?.locks.flat() : undefined;
-    const completed = tasks.flatMap((_, i) => (locks ? locks[i] : nextOutcomes[i]) ? [stageActivityId(stage.id, i)] : []);
+    const completed = tasks.flatMap((_, i) => (locks ? locks[i] : nextOutcomes[i]) ? [activityId(i)] : []);
     onSession({
       current,
       completed,
@@ -237,7 +247,7 @@ export function StageEngine({
     );
     const resumedOutcomes = canResume ? (saved?.outcomes ?? []) : [];
     const firstIncomplete = tasks.findIndex(
-      (_, i) => !savedCompleted.includes(stageActivityId(stage.id, i)),
+      (_, i) => !savedCompleted.includes(activityId(i)),
     );
     const resumedIndex = canResume
       ? firstIncomplete >= 0
@@ -296,7 +306,7 @@ export function StageEngine({
     const updated = [...outcomes, outcome];
     setOutcomes(updated);
     persist(index, updated);
-    if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
+    if (outcome === "retry") onRecovery(activityId(index));
   };
   const markWrong = (message = "") => {
     classroomAudio.effect("incorrect");
@@ -307,7 +317,7 @@ export function StageEngine({
       setChosen(null);
       setWrongMsg("");
       setPowerMessage("Star Shield used — try that activity again.");
-      onSpendPower("star-shield", stageActivityId(stage.id, index));
+      onSpendPower("star-shield", activityId(index));
       return;
     }
     setWrongMsg(message);
@@ -369,7 +379,7 @@ export function StageEngine({
     nextOutcomes[index] = outcome;
     setOutcomes(nextOutcomes);
     persist(index, nextOutcomes);
-    if (outcome === "retry") onRecovery(stageActivityId(stage.id, index));
+    if (outcome === "retry") onRecovery(activityId(index));
   };
   const next = () => {
     if (reviewing) {
@@ -443,7 +453,7 @@ export function StageEngine({
     setPendingPower(id);
     setPowerOpen(true);
   };
-  const spend = (id: PowerUpId) => onSpendPower(id, stageActivityId(stage.id, index));
+  const spend = (id: PowerUpId) => onSpendPower(id, activityId(index));
   const goldenUnlocked = rewards.transactions.some((item) => item.itemType === "power-up" && item.itemId === "golden-quill" && item.quantity > 0);
   const unavailableReason = (id: PowerUpId): string => {
     const openWriting = isWriting && task?.writing?.open === true;
@@ -549,7 +559,7 @@ export function StageEngine({
     return (
       <StoryPanel
         art={art}
-        eyebrow={`ISLAND 0${stage.id} · ${place.toUpperCase()} · ${stage.mechanicName.toUpperCase()}`}
+        eyebrow={`${badge} · ${place.toUpperCase()} · ${stage.mechanicName.toUpperCase()}`}
         title={title}
         action={
           hasSession &&
@@ -579,7 +589,7 @@ export function StageEngine({
     return (
       <StoryPanel
         art={art}
-        eyebrow={`ISLAND 0${stage.id} · STAGE COMPLETE`}
+        eyebrow={`${badge} · STAGE COMPLETE`}
         title="We did it together!"
         action="See our results"
         onAction={() => setPhase("results")}
@@ -603,7 +613,7 @@ export function StageEngine({
       <section className="se-results" aria-label="Stage results">
         <div className="se-results-summary">
           <span className="eyebrow">
-            ISLAND 0{stage.id} · {place.toUpperCase()} · RESULTS
+            {badge} · {place.toUpperCase()} · RESULTS
           </span>
           <Stars count={stars} />
           <h1>
@@ -732,6 +742,7 @@ export function StageEngine({
     );
   }
   if (!task) return null;
+  const aside = renderAside?.(task);
 
   const feedback =
     status === "idle" ? (
@@ -744,8 +755,8 @@ export function StageEngine({
           <Lightbulb size={20} />
           {isListening
             ? "Choose a sonar response, then Check Answer."
-            : stage.mechanic === "picture-pack"
-              ? "Drag a card into the backpack, or choose a card and then the backpack."
+            : showCards
+              ? `Drag a card into the ${pack.toLowerCase()}, or choose a card and then the ${pack.toLowerCase()}.`
               : task.kind === "evidence"
                 ? "Select the supporting sentence(s) in the letter, choose an answer, then press Check."
                 : task.kind === "note"
@@ -789,7 +800,7 @@ export function StageEngine({
     <section className={`se-play se-${stage.mechanic}`}>
       <div className="se-toolbar">
         <span className="eyebrow">
-          ISLAND 0{stage.id} · {stage.mechanicName.toUpperCase()} ·{" "}
+          {badge} · {stage.mechanicName.toUpperCase()} ·{" "}
           {isTrail
             ? `${trailScore.length} OF ${tasks.length} PLACED`
             : `TASK ${index + 1} OF ${tasks.length}`}
@@ -895,7 +906,7 @@ export function StageEngine({
           key={`${attempt}-${index}`}
           task={task}
           number={index + 1}
-          draft={session?.drafts[stageActivityId(stage.id, index)]}
+          draft={session?.drafts[activityId(index)]}
           teacherMode={teacherMode}
           clue={clue}
           goldenSupport={goldenUnlocked || (rewardPreview && goldenPreviewActive)}
@@ -911,7 +922,7 @@ export function StageEngine({
             childCompass.current = compass;
             childFeather.current = feather;
           }}
-          onSaveDraft={(draft) => onSaveDraft(stageActivityId(stage.id, index), draft)}
+          onSaveDraft={(draft) => onSaveDraft(activityId(index), draft)}
           onResult={recordOutcome}
           onNext={next}
         />
@@ -1052,7 +1063,7 @@ export function StageEngine({
             )}
           </div>
         </div>
-      ) : stage.mechanic === "picture-pack" ? (
+      ) : showCards ? (
         <div className="se-pack">
           <div className="se-request">
             <ArtImage art={art} className="se-request-art" decorative />
@@ -1064,7 +1075,7 @@ export function StageEngine({
           <div className="se-pack-row">
             <div className="se-cards" role="group" aria-label="Picture cards">
               {options.map((id) => {
-                const item = vocabulary.find((v) => v.id === id);
+                const item = cards.find((v) => v.id === id);
                 if (!item) return null;
                 const state =
                   chosen === id ? (status === "wrong" ? "wrong" : answered ? "right" : "") : "";
@@ -1093,8 +1104,8 @@ export function StageEngine({
               className={`se-backpack ${dragOver ? "over" : ""} ${answered ? "packed" : ""}`}
               aria-label={
                 picked
-                  ? `Place ${label(stage, picked)} in the backpack`
-                  : "Backpack — choose a card first"
+                  ? `Place ${label(stage, picked)} in the ${pack.toLowerCase()}`
+                  : `${pack} — choose a card first`
               }
               disabled={status !== "idle"}
               onClick={() => picked && choose(picked)}
@@ -1109,7 +1120,7 @@ export function StageEngine({
                 <ArtImage
                   square
                   art={{
-                    src: vocabulary.find((v) => v.id === chosen)?.image ?? "",
+                    src: cards.find((v) => v.id === chosen)?.image ?? "",
                     alt: label(stage, chosen),
                   }}
                 />
@@ -1121,13 +1132,15 @@ export function StageEngine({
                   ? "Packed!"
                   : picked
                     ? `Pack the ${label(stage, picked).toLowerCase()}`
-                    : "Backpack"}
+                    : pack}
               </span>
             </button>
           </div>
         </div>
       ) : (
-        <div className="se-bridge-area">
+        <div className={`se-bridge-area${aside ? " se-has-aside" : ""}`}>
+          {aside && <aside className="se-aside">{aside}</aside>}
+          <div className={aside ? "se-bridge-main" : "se-bridge-plain"}>
           <small className="se-prompt">{task.prompt}</small>
           {task.lead && <p className="se-lead">“{task.lead}”</p>}
           <div className={`se-bridge ${answered ? "repaired" : ""}`}>
@@ -1158,6 +1171,7 @@ export function StageEngine({
                 {o}
               </Button>
             ))}
+          </div>
           </div>
         </div>
       )}

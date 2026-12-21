@@ -5849,3 +5849,112 @@
 .sound-r {
   color: var(--destructive);
 }
+
+/* Phase 15 · Chapter 2 stage panels */
+.se-bridge-plain { display: contents; }
+.se-bridge-area.se-has-aside {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: 24px;
+  text-align: center;
+}
+.se-aside {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.se-bridge-main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.c2-scene {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 300px;
+  margin: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, oklch(0.96 0.03 230) 0 72%, oklch(0.9 0.05 140) 72% 100%);
+}
+.c2-scene figcaption {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.c2-thing {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: transform 0.3s ease;
+}
+.c2-thing img { width: 100%; height: auto; object-fit: contain; }
+.c2-thing small { font-size: 13px; font-weight: 700; color: var(--foreground); background: oklch(1 0 0 / 80%); padding: 0 6px; border-radius: 6px; }
+.c2-thing-box { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; background: var(--sky-deep); opacity: 0.35; }
+.c2-place { width: 170px; left: calc(50% - 85px); bottom: 34px; z-index: 1; }
+.c2-item { width: 70px; z-index: 2; }
+.c2-scene-on .c2-item { left: calc(50% - 35px); bottom: 172px; }
+.c2-scene-in .c2-item { left: calc(50% - 35px); bottom: 74px; z-index: 3; }
+.c2-scene-under .c2-place { bottom: 120px; }
+.c2-scene-under .c2-item { left: calc(50% - 35px); bottom: 26px; }
+.c2-scene-next-to .c2-place { left: 40px; }
+.c2-scene-next-to .c2-item { left: 236px; bottom: 34px; }
+.c2-scene-behind .c2-item { left: calc(50% + 10px); bottom: 120px; z-index: 0; opacity: 0.85; }
+.c2-scene-between .c2-place { width: 110px; left: 20px; }
+.c2-scene-between .c2-place.second { left: auto; right: 20px; }
+.c2-scene-between .c2-item { left: calc(50% - 35px); bottom: 34px; }
+.c2-ants { margin: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.c2-ants svg { width: 100%; height: auto; max-height: 330px; border-radius: 10px; }
+.c2-ants text { font-size: 11px; font-weight: 700; fill: oklch(0.25 0.03 250); text-anchor: middle; pointer-events: none; }
+.c2-sky { fill: oklch(0.95 0.04 220); }
+.c2-soil { fill: oklch(0.72 0.07 65); }
+.c2-trunk { fill: oklch(0.5 0.07 55); }
+.c2-leaves { fill: oklch(0.7 0.14 145); }
+.c2-nest { fill: oklch(0.58 0.08 60); }
+.c2-bucket { fill: oklch(0.62 0.13 240); }
+.c2-shovel { stroke: oklch(0.45 0.05 60); stroke-width: 4; stroke-linecap: round; }
+.c2-shovel-head { fill: oklch(0.6 0.02 250); }
+.c2-hill { fill: oklch(0.6 0.08 60); }
+.c2-tunnel { stroke: oklch(0.5 0.06 55); stroke-width: 6; fill: none; stroke-linecap: round; }
+.c2-room { fill: oklch(0.86 0.05 75); stroke: oklch(0.5 0.06 55); stroke-width: 2; }
+.c2-room.queen { fill: oklch(0.88 0.09 90); }
+.c2-counter { fill: oklch(0.86 0.02 250); }
+.c2-glass { fill: oklch(0.95 0.03 210 / 60%); stroke: oklch(0.55 0.08 220); stroke-width: 2; }
+.c2-sand { fill: oklch(0.85 0.08 85); }
+.c2-sink { fill: oklch(0.75 0.03 230); }
+.c2-part { transition: opacity 0.25s ease, filter 0.25s ease; }
+.c2-ants:has(.c2-part.active) .c2-part:not(.active) { opacity: 0.45; }
+.c2-part.active { filter: drop-shadow(0 0 6px oklch(0.75 0.17 75)); }
+.c2-ant-keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.c2-ant-keys button {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.c2-ant-keys button:hover { border-color: var(--sky-deep); }
+.c2-ant-keys button[aria-pressed="true"] { background: var(--sky-deep); color: white; border-color: var(--sky-deep); }
+.c2-ants figcaption { font-size: 15px; line-height: 1.5; min-height: 46px; color: var(--foreground); }

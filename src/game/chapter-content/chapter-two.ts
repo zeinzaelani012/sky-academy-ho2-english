@@ -1,6 +1,8 @@
 import { difficulties, type Difficulty } from "../content";
 import type { Illustration } from "../illustrations";
+import type { StageTask } from "../stages";
 import { chapterTwoBossArt, chapterTwoMap, chapterTwoScenes } from "./chapter-two-art";
+import { chapterTwoStageDefinitions } from "./chapter-two-stages";
 import { chapterTwoVocabulary } from "./chapter-two-vocabulary";
 import { chapterTwoGuide } from "./chapter-two-guide";
 
@@ -29,8 +31,8 @@ export interface ChapterTwoStage {
   assetId: string;
   openingId: string;
   closingId: string;
-  /** Task banks are authored in later build phases; an empty bank marks the stage as not yet playable. */
-  tasks: Record<Difficulty, never[]>;
+  /** An empty bank marks a stage whose activities arrive in a later build phase. */
+  tasks: Record<Difficulty, StageTask[]>;
 }
 export interface ChapterTwoScene {
   id: string;
@@ -132,7 +134,7 @@ const stageList: (Omit<
     y: 76,
   },
 ];
-const emptyBank = (): Record<Difficulty, never[]> => ({ easy: [], core: [], challenging: [] });
+const emptyBank = (): Record<Difficulty, StageTask[]> => ({ easy: [], core: [], challenging: [] });
 const stages: ChapterTwoStage[] = stageList.map(({ art, ...stage }) => ({
   ...stage,
   id: `ch2-s${stage.order}`,
@@ -140,7 +142,7 @@ const stages: ChapterTwoStage[] = stageList.map(({ art, ...stage }) => ({
   assetId: `ch2-art-${art}`,
   openingId: `ch2-s${stage.order}-opening`,
   closingId: `ch2-s${stage.order}-closing`,
-  tasks: emptyBank(),
+  tasks: chapterTwoStageDefinitions[stage.order]?.tasks ?? emptyBank(),
 }));
 
 const prologue: ChapterTwoScene[] = [
@@ -213,6 +215,33 @@ const milestones: ChapterTwoScene[] = [
     },
   },
 ];
+/** Short illustrated beats shown when moving on from a finished stage; they never award anything. */
+const transitions: Record<number, ChapterTwoScene> = {
+  1: milestones[0] as ChapterTwoScene,
+  2: {
+    id: "ch2-beat-02",
+    title: "A Letter on the Porch",
+    assetId: "ch2-art-prologue",
+    text: {
+      easy: "Everything is in the right place. Look! A letter is on the porch. Let’s read it!",
+      core: "Every sentence is fixed, and the porch is tidy. Sofia finds some notes on the porch swing. They’re from the Guest Cottage!",
+      challenging:
+        "With every location described precisely, the porch is finally tidy. Tucked behind the swing, Sofia discovers a bundle of notes addressed to the Guest Cottage.",
+    },
+  },
+  3: milestones[1] as ChapterTwoScene,
+  4: {
+    id: "ch2-beat-04",
+    title: "An Echo in the Courtyard",
+    assetId: "ch2-art-courtyard",
+    text: {
+      easy: "Great work, ant scientists! Listen… there is an echo in the courtyard. What is it?",
+      core: "The ant colony makes sense now. Outside, the team hears an echo in the courtyard. Is the Magpie hiding there?",
+      challenging:
+        "Having mapped the entire colony, the team steps outside and hears a strange echo bouncing around the courtyard walls — perhaps the Magpie is close.",
+    },
+  },
+};
 const epilogue: ChapterTwoScene[] = [
   {
     id: "ch2-epilogue-1",
@@ -277,6 +306,7 @@ export const chapterTwo = {
   stages,
   prologue,
   milestones,
+  transitions,
   epilogue,
   assets,
   vocabulary: chapterTwoVocabulary,

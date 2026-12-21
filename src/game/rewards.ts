@@ -294,6 +294,34 @@ export function completeStageRewards(
   return next;
 }
 
+const chapterTwoFirstClearPower: Record<number, [PowerUpId, number]> = {
+  1: ["hint-lantern", 1],
+  2: ["word-compass", 1],
+  3: ["hint-lantern", 1],
+  4: ["time-bell", 2],
+};
+/** Chapter 2 keys are namespaced so they can never satisfy or duplicate a Chapter 1 reward. */
+export function completeChapterTwoStageRewards(
+  rewards: RewardState,
+  order: number,
+  outcomes: TaskOutcome[],
+  difficulty: Difficulty,
+  timestamp: number,
+  firstCompletion: boolean,
+): RewardState {
+  let next = rewards;
+  const key = `ch2-stage:${order}`;
+  const firstCount = outcomes.filter((outcome) => outcome === "first").length;
+  if (firstCount >= 8)
+    next = earnedPower(next, "star-shield", key, `Chapter 2 Stage ${order}: ${firstCount} first-try answers`, timestamp);
+  if (outcomes.length === 10 && firstCount === 10)
+    next = unlockAchievement(next, "perfect-path", difficulty, `Chapter 2 Stage ${order}`, timestamp);
+  const power = chapterTwoFirstClearPower[order];
+  if (firstCompletion && power)
+    next = earnedPower(next, power[0], key, `Chapter 2 Stage ${order} first completion`, timestamp, power[1]);
+  return next;
+}
+
 export function markMapEntered(
   rewards: RewardState,
   difficulty: Difficulty,

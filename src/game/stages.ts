@@ -54,6 +54,10 @@ export interface TaskScene {
 export interface StageTask {
   /** Stable content id; also used as the saved activity id when present. */
   id?: string;
+  /** Listening tasks: stable id of the spoken script. */
+  scriptId?: string | null;
+  /** Speaking cards: one-line teacher tip shown on request. */
+  tip?: string;
   /** Picture Pack stages: render this task as word tiles instead of picture cards. */
   view?: "tiles";
   /** Evidence Explorer: index into the stage's passages for this difficulty. */
@@ -128,6 +132,8 @@ export interface StageDefinition {
   passages?: Record<Difficulty, StageLetter[]>;
   /** Save sessions under each task's id instead of the Chapter 1 "stage-index" keys. */
   keyByTaskId?: boolean;
+  /** Heading printed on teacher listening scripts; defaults to Chapter 1. */
+  scriptHeading?: string;
   id: number;
   mechanic: StageMechanic;
   mechanicName: string;

@@ -299,6 +299,8 @@ const chapterTwoFirstClearPower: Record<number, [PowerUpId, number]> = {
   2: ["word-compass", 1],
   3: ["hint-lantern", 1],
   4: ["time-bell", 2],
+  5: ["word-compass", 1],
+  6: ["second-chance-feather", 1],
 };
 /** Chapter 2 keys are namespaced so they can never satisfy or duplicate a Chapter 1 reward. */
 export function completeChapterTwoStageRewards(

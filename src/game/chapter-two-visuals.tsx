@@ -174,7 +174,7 @@ export function AntColonyDiagram() {
 
 export function chapterTwoAside(order: number): ((task: StageTask) => ReactNode) | undefined {
   if (order === 4) return () => <AntColonyDiagram />;
-  if (order === 2) {
+  if (order === 2 || order === 6) {
     const Aside = (task: StageTask) => (task.scene ? <SceneDiagram scene={task.scene} /> : null);
     return Aside;
   }

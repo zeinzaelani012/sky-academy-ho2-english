@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
 import { AcademyModal } from "./shared";
-import { openListeningScript } from "./listening-script";
-import type { StageTask } from "./stages";
+import { openListeningScript, type ScriptMeta } from "./listening-script";
+import type { PictureCard, StageTask } from "./stages";
 import type { useSpeech } from "./speech";
 import { vocabulary } from "./vocabulary";
 
@@ -24,6 +24,8 @@ export function SoundSonar({
   teacherMode = false,
   difficultyLabel = "Selected classroom difficulty",
   onRequestTeacher,
+  pictures = vocabulary,
+  script: scriptInfo,
 }: {
   task: StageTask;
   number: number;
@@ -39,22 +41,35 @@ export function SoundSonar({
   teacherMode?: boolean;
   difficultyLabel?: string;
   onRequestTeacher?: () => void;
+  pictures?: readonly Pick<PictureCard, "word" | "image" | "alt">[];
+  script?: ScriptMeta & { title: string; section: string };
 }) {
   const [slow, setSlow] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const script = task.script ?? "";
   const play = () => speech.speak(script, slow ? 0.65 : undefined);
+  const meta = scriptInfo ?? {
+    heading: "Sky Academy: My Classes — Chapter 1",
+    title: "Listening Lake — Sound Sonar · Stage 5",
+    section: "Listening Lake — Sound Sonar",
+  };
   const openScript = () => {
     speech.stop();
-    if (!teacherMode) { onRequestTeacher?.(); return; }
-    if (!openListeningScript("Listening Lake — Sound Sonar · Stage 5", number, script, difficultyLabel)) setBlocked(true);
+    if (!teacherMode) {
+      onRequestTeacher?.();
+      return;
+    }
+    const opened = scriptInfo
+      ? openListeningScript(meta.title, number, script, difficultyLabel, scriptInfo)
+      : openListeningScript(meta.title, number, script, difficultyLabel);
+    if (!opened) setBlocked(true);
   };
   return (
     <div className="sonar-area">
       <div className="sonar-heading">
         <ArtImage art={art} className="sonar-art" decorative />
         <div>
-          <small className="se-prompt">Listening Lake · Sound Sonar</small>
+          <small className="se-prompt">{meta.section.replace(" — ", " · ")}</small>
           <h1>{task.prompt}</h1>
         </div>
         <Radar size={58} className="sonar-symbol" />
@@ -73,7 +88,9 @@ export function SoundSonar({
         <Button variant="outline" onClick={play} disabled={!speech.available}>
           <RotateCcw /> Replay
         </Button>
-        <Button variant="outline" onClick={speech.stop} disabled={!speech.speaking}><Square /> Stop Audio</Button>
+        <Button variant="outline" onClick={speech.stop} disabled={!speech.speaking}>
+          <Square /> Stop Audio
+        </Button>
         <div className="sonar-speed" role="group" aria-label="Audio speed">
           <Button
             variant={!slow ? "sky" : "outline"}
@@ -96,7 +113,11 @@ export function SoundSonar({
             Slow Speed
           </Button>
         </div>
-        {(teacherMode || !speech.available || Boolean(speech.error)) && <Button variant="outline" onClick={openScript}><FileText /> Open Listening Script</Button>}
+        {(teacherMode || !speech.available || Boolean(speech.error)) && (
+          <Button variant="outline" onClick={openScript}>
+            <FileText /> Open Listening Script
+          </Button>
+        )}
       </div>
       <p className="sonar-audio-state" role="status">
         {!speech.available
@@ -112,7 +133,7 @@ export function SoundSonar({
       <div className="sonar-cards" role="group" aria-label="Sonar response cards">
         {options.map((option) => {
           const image = easy
-            ? vocabulary.find((v) => v.word.toLowerCase() === option.toLowerCase())
+            ? pictures.find((v) => v.word.toLowerCase() === option.toLowerCase())
             : undefined;
           return (
             <Button
@@ -145,8 +166,9 @@ export function SoundSonar({
         onClose={() => setBlocked(false)}
         container={container}
       >
-        <h3>Sky Academy: My Classes — Chapter 1</h3>
-        <p>Listening Lake — Sound Sonar</p>
+        <h3>{meta.heading}</h3>
+        <p>{meta.section}</p>
+        {meta.label && <p>Task ID: {meta.label}</p>}
         <blockquote className="sonar-script">{script}</blockquote>
       </AcademyModal>
     </div>

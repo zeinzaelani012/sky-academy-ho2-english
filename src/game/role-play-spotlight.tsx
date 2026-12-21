@@ -1,9 +1,19 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, Check, Clock, Eye, Play, RotateCcw, Users, Volume2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  Eye,
+  Lightbulb,
+  Play,
+  RotateCcw,
+  Users,
+  Volume2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArtImage } from "./art-image";
 import type { Illustration } from "./illustrations";
-import type { StageTask } from "./stages";
+import type { PictureCard, StageTask } from "./stages";
 import type { useSpeech } from "./speech";
 import { vocabulary } from "./vocabulary";
 import { speakingRubricPoints, type SpeakingRating } from "./speaking-score";
@@ -15,6 +25,8 @@ export function RolePlaySpotlight({
   speech,
   lanternClue = false,
   onGrade,
+  pictures = vocabulary,
+  visual,
 }: {
   task: StageTask;
   art: Illustration;
@@ -22,6 +34,8 @@ export function RolePlaySpotlight({
   speech: ReturnType<typeof useSpeech>;
   lanternClue?: boolean;
   onGrade: (points: number) => void;
+  pictures?: readonly PictureCard[];
+  visual?: ReactNode;
 }) {
   const [support, setSupport] = useState(false);
   const [vocab, setVocab] = useState(false);
@@ -30,6 +44,7 @@ export function RolePlaySpotlight({
   const [ready, setReady] = useState(false);
   const [tip, setTip] = useState(false);
   const [model, setModel] = useState(false);
+  const [teacherTip, setTeacherTip] = useState(false);
   const [line, setLine] = useState(0);
   const [prepDuration, setPrepDuration] = useState(30);
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -38,6 +53,7 @@ export function RolePlaySpotlight({
     setReady(false);
     setTip(false);
     setModel(false);
+    setTeacherTip(false);
     setLine(0);
     setRemaining(null);
   }, [task]);
@@ -110,7 +126,7 @@ export function RolePlaySpotlight({
       </div>
       <div className="spotlight-scene">
         <div className="spotlight-illustration">
-          <ArtImage art={art} eager />
+          {visual ? <div className="spotlight-visual">{visual}</div> : <ArtImage art={art} eager />}
           <div className="spotlight-roles">
             {(task.roles ?? ["Speaker A", "Speaker B"]).map((role) => (
               <span key={role}>
@@ -125,10 +141,23 @@ export function RolePlaySpotlight({
           </small>
           <h1>{task.prompt}</h1>
           {task.requirement && <p className="spotlight-requirement">{task.requirement}</p>}
+          {task.tip && (
+            <div className="spotlight-tip">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={teacherTip}
+                onClick={() => setTeacherTip((v) => !v)}
+              >
+                <Lightbulb /> Teacher Tip
+              </Button>
+              {teacherTip && <p>{task.tip}</p>}
+            </div>
+          )}
           {vocab && (
             <div className="spotlight-vocab">
               {(task.support ?? []).map((id) => {
-                const item = vocabulary.find((v) => v.id === id);
+                const item = pictures.find((v) => v.id === id);
                 return item ? (
                   <span key={id}>
                     <ArtImage square decorative art={{ src: item.image, alt: item.alt }} />

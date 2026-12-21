@@ -4,6 +4,8 @@ import { chapterTwoStageOneTasks } from "./chapter-two-s1-vocabulary";
 import { chapterTwoStageTwoTasks } from "./chapter-two-s2-grammar";
 import { chapterTwoReadingPassages, chapterTwoStageThreeTasks } from "./chapter-two-s3-reading";
 import { chapterTwoStageFourTasks } from "./chapter-two-s4-ants";
+import { chapterTwoStageFiveTasks } from "./chapter-two-s5-listening";
+import { chapterTwoStageSixTasks } from "./chapter-two-s6-speaking";
 
 const pictures: PictureCard[] = chapterTwoVocabulary.flatMap((word) =>
   word.image ? [{ id: word.id, word: word.word, image: word.image, alt: word.alt }] : [],
@@ -80,5 +82,42 @@ export const chapterTwoStageDefinitions: Record<number, StageDefinition> = {
     ],
     par: parTimes,
     tasks: chapterTwoStageFourTasks,
+  },
+  5: {
+    id: 5,
+    badge: "STAGE 05",
+    keyByTaskId: true,
+    scriptHeading: "Sky Academy: Finding Things — Chapter 2",
+    mechanic: "sound-sonar",
+    mechanicName: "Echo Listening",
+    skillFocus: "Listening for where things are, corrections and science facts",
+    pictures,
+    opening: [
+      "Voices are bouncing around the Echo Courtyard! Amina, Bilal, Chen and Sofia are calling out clues about the missing Guest Day things.",
+      "Press Play Audio and listen carefully. You can replay each echo as many times as you need before you choose.",
+    ],
+    closing: [
+      "Every echo has been heard and every clue followed. Teacher Farah smiles: “Now let’s share our clues out loud!”",
+    ],
+    par: parTimes,
+    tasks: chapterTwoStageFiveTasks,
+  },
+  6: {
+    id: 6,
+    badge: "STAGE 06",
+    keyByTaskId: true,
+    mechanic: "role-play-spotlight",
+    mechanicName: "Clue Amphitheater",
+    skillFocus: "Saying, asking and answering where things are",
+    pictures,
+    opening: [
+      "The Clue Amphitheater is ready for the Guest Day clue show. Each card shows a picture, a sentence frame and a role to play.",
+      "Speak clearly to the class. Your teacher listens and chooses Nailed it, Good or Try Again.",
+    ],
+    closing: [
+      "What a clue show! Every clear sentence helped the team. Chen points to the river path: “The Magpie dropped more things by the cliffs!”",
+    ],
+    par: parTimes,
+    tasks: chapterTwoStageSixTasks,
   },
 };

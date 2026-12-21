@@ -5961,3 +5961,33 @@
 .c2-ant-keys button:hover { border-color: var(--sky-deep); }
 .c2-ant-keys button[aria-pressed="true"] { background: var(--sky-deep); color: white; border-color: var(--sky-deep); }
 .c2-ants figcaption { font-size: 15px; line-height: 1.5; min-height: 46px; color: var(--foreground); }
+
+/* Phase 16 · Chapter 2 speaking cards */
+.spotlight-visual {
+  min-height: 0;
+  max-height: 300px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.spotlight-visual .c2-scene { height: 280px; }
+.spotlight-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.spotlight-tip p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 6px 12px;
+  border-left: 4px solid var(--reward);
+  background: var(--reward-soft);
+  border-radius: 6px;
+  animation: spotlight-tip-in 0.2s ease;
+}
+@keyframes spotlight-tip-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}

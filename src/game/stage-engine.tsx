@@ -934,6 +934,8 @@ export function StageEngine({
           speech={speech}
           lanternClue={clue}
           onGrade={gradeSpeaking}
+          pictures={cards}
+          visual={renderAside?.(task)}
         />
       ) : isListening ? (
         <SoundSonar
@@ -951,6 +953,17 @@ export function StageEngine({
           easy={difficulty === "easy"}
           teacherMode={teacherMode}
           difficultyLabel={levelLabel}
+          pictures={cards}
+          {...(stage.scriptHeading
+            ? {
+                script: {
+                  heading: stage.scriptHeading,
+                  title: `${place} — ${stage.mechanicName} · Stage ${stage.id}`,
+                  label: [task.id, task.scriptId].filter(Boolean).join(" · "),
+                  section: `${place} — ${stage.mechanicName}`,
+                },
+              }
+            : {})}
           {...(onRequestTeacher ? { onRequestTeacher } : {})}
         />
       ) : isTrail && stage.paths ? (

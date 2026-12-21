@@ -241,6 +241,28 @@ const transitions: Record<number, ChapterTwoScene> = {
         "Having mapped the entire colony, the team steps outside and hears a strange echo bouncing around the courtyard walls — perhaps the Magpie is close.",
     },
   },
+  5: {
+    id: "ch2-beat-05",
+    title: "Clues for the Clue Show",
+    assetId: "ch2-art-swoop",
+    text: {
+      easy: "The echoes stop. The team has lots of clues! Now it is time to say them out loud.",
+      core: "The courtyard is quiet again, and the team’s notebooks are full of clues. Teacher Farah leads everyone to the Clue Amphitheater to share them.",
+      challenging:
+        "With every echo decoded and every corrected guess noted, the team carries its clues to the Clue Amphitheater, where each friend must explain clearly where the missing things are.",
+    },
+  },
+  6: {
+    id: "ch2-beat-06",
+    title: "Off to the River Path",
+    assetId: "ch2-art-courtyard",
+    text: {
+      easy: "Great speaking! Look — a feather is on the river path. Is the Magpie there?",
+      core: "The clue show is a big success. Then Chen spots a shiny feather on the river path. The Magpie went that way!",
+      challenging:
+        "The clue show ends with cheers. As the audience leaves, Chen notices a brass feather glinting on the river path — the Magpie must have flown towards the cliffs.",
+    },
+  },
 };
 const epilogue: ChapterTwoScene[] = [
   {

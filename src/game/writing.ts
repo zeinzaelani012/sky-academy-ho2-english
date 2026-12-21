@@ -156,5 +156,27 @@ export function analyzeWriting(text: string, spec: WritingSpec): WritingAnalysis
       hint: "Try a question such as “Do you have a pen?”",
     });
   }
+  if (spec.findingChecks) {
+    checks.push(
+      {
+        id: "its-theyre",
+        label: "Used It’s or They’re?",
+        met: /\b(?:it['’]s|it is|they['’]re|they are)\b/i.test(trimmed),
+        hint: "Try “It’s on the …” for one thing or “They’re in the …” for two or more.",
+      },
+      {
+        id: "place-word",
+        label: "Used in / on / under / next to?",
+        met: /\b(?:in|on|under|next to|behind|between)\b/i.test(trimmed),
+        hint: "Say where something is with a place word.",
+      },
+      {
+        id: "capital-stop",
+        label: "Capital letter and full stop?",
+        met: /^[A-Z]/.test(trimmed) && /[.!?]$/.test(trimmed),
+        hint: "Start with a capital letter and end with a full stop.",
+      },
+    );
+  }
   return { words, sentences, checks, genuine: words >= 3 };
 }

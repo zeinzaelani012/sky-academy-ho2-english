@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, FileCheck2, Lightbulb, PenLine, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Check, Eye, FileCheck2, Lightbulb, PenLine, RotateCcw, Save, Trash2, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StageTask } from "./stages";
 import { analyzeWriting, isCorrectWritingAnswer } from "./writing";
@@ -26,6 +26,12 @@ function timeLabel(timestamp: number): string {
   });
 }
 
+const classBookQuill = {
+  starters: "First, I have … · My favourite class is … · At the end of the day …",
+  bankLabel: "Subject word bank",
+  bank: "English · math · science · art · music · computers",
+};
+
 export function WritingWorkshop({
   task,
   number,
@@ -33,6 +39,9 @@ export function WritingWorkshop({
   teacherMode,
   clue = false,
   goldenSupport = false,
+  quill = classBookQuill,
+  onReadInstructions,
+  instructionsAvailable = true,
   shieldArmed = false,
   onShieldUsed = () => {},
   onStatusChange = () => {},
@@ -47,6 +56,9 @@ export function WritingWorkshop({
   teacherMode: boolean;
   clue?: boolean;
   goldenSupport?: boolean;
+  quill?: { starters: string; bankLabel: string; bank: string };
+  onReadInstructions?: () => void;
+  instructionsAvailable?: boolean;
   shieldArmed?: boolean;
   onShieldUsed?: () => void;
   onStatusChange?: (status: Status) => void;
@@ -199,6 +211,17 @@ export function WritingWorkshop({
       <aside className="ww-support">
         <span className="se-prompt">Class Book Studio · Activity {number}</span>
         <h1>{task.prompt}</h1>
+        {onReadInstructions && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ww-read-instructions"
+            onClick={onReadInstructions}
+            disabled={!instructionsAvailable}
+          >
+            <Volume2 /> Read Instructions
+          </Button>
+        )}
         <div className="ww-support-scroll">
           <section>
             <h2>Word bank</h2>
@@ -219,9 +242,9 @@ export function WritingWorkshop({
           {open && goldenSupport && (
             <section className="ww-golden-support" aria-label="Golden Quill writing support">
               <h2><PenLine size={17} /> Golden Quill · Polishing support</h2>
-              <strong>Sentence starters</strong><p>First, I have … · My favourite class is … · At the end of the day …</p>
+              <strong>Sentence starters</strong><p>{quill.starters}</p>
               <strong>Linking words</strong><p>and · but · because · next · then · finally</p>
-              <strong>Subject word bank</strong><p>English · math · science · art · music · computers</p>
+              <strong>{quill.bankLabel}</strong><p>{quill.bank}</p>
               <strong>Check before submitting</strong><p>Begin each sentence with a capital letter. End statements with a full stop and questions with a question mark. Keep your own ideas.</p>
             </section>
           )}

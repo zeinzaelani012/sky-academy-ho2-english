@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react";
 import { Check, Eye, Lightbulb, Play, RotateCcw, Volume2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { normalizeAnswer, type StageTask } from "./stages";
+import { normalizeAnswer, type PhonicsSounds, type StageTask } from "./stages";
 import type { useSpeech } from "./speech";
 import type { TaskOutcome } from "./state";
 
 type Status = "idle" | "wrong" | "correct" | "revealed";
+
+const shAndS: PhonicsSounds = {
+  name: "sh and s",
+  intro: "The letters sh work together to make one sound.",
+  listen: "Listen for the sound at the beginning or end of a word.",
+  demo: ["ship", "shop", "fish", "sun", "sock"],
+  labels: [
+    { sound: "sh sound", text: "as in she, ship, fish" },
+    { sound: "s sound", text: "as in sun, six, bus" },
+  ],
+  gapLabel: "sh or s gap",
+};
 
 export function PhonicsCliffs({
   task,
@@ -19,6 +31,7 @@ export function PhonicsCliffs({
   registerPowerHandlers = () => {},
   onResult,
   onNext,
+  sounds = shAndS,
 }: {
   task: StageTask;
   number: number;
@@ -32,6 +45,7 @@ export function PhonicsCliffs({
   registerPowerHandlers?: (compass: (() => boolean) | null, feather: (() => void) | null) => void;
   onResult: (outcome: TaskOutcome) => void;
   onNext: () => void;
+  sounds?: PhonicsSounds;
 }) {
   const spec = task.phonics;
   const [status, setStatus] = useState<Status>("idle");
@@ -183,17 +197,20 @@ export function PhonicsCliffs({
   return (
     <div className="pc-area">
       {number === 1 && (
-        <section className="pc-teaching" aria-label="Before Activity 1: sh and s teaching card">
+        <section className="pc-teaching" aria-label={`Before Activity 1: ${sounds.name} teaching card`}>
           <div>
             <strong>Before Activity 1</strong>
-            <p>
-              The letters <b>sh</b> work together to make one sound.
-            </p>
-            <p>Listen for the sound at the beginning or end of a word.</p>
-            <small>These are whole-word models. Browser voices may vary; your teacher can model the sh and s sounds.</small>
+            <p>{sounds.intro}</p>
+            <p>{sounds.listen}</p>
+            <small>These are whole-word models. Browser voices may vary; your teacher can model the {sounds.name} sounds.</small>
+            {sounds.teacherCue && (
+              <p className="pc-teacher-cue">
+                <strong>Teacher modelling cue:</strong> {sounds.teacherCue}
+              </p>
+            )}
           </div>
           <div className="pc-demo" role="group" aria-label="Demonstration words">
-            {["ship", "shop", "fish", "sun", "sock"].map((word) => (
+            {sounds.demo.map((word) => (
               <Button
                 key={word}
                 variant="outline"
@@ -212,12 +229,11 @@ export function PhonicsCliffs({
           <span className="se-prompt">Sound Bridge · Activity {number}</span>
           <h1>{task.prompt}</h1>
           <div className="pc-labels">
-            <span>
-              <b>sh sound</b> — as in she, ship, fish
-            </span>
-            <span>
-              <b>s sound</b> — as in sun, six, bus
-            </span>
+            {sounds.labels.map((l) => (
+              <span key={l.sound}>
+                <b>{l.sound}</b> — {l.text}
+              </span>
+            ))}
           </div>
           {(spec.audio ?? []).length > 0 && (
             <div className="pc-audio" role="group" aria-label="Spoken word controls">
@@ -301,7 +317,7 @@ export function PhonicsCliffs({
               {(task.sentence ?? "_").split("_").map((part, i, all) => (
                 <span key={i}>
                   {part}
-                  {i < all.length - 1 && input(i, "sh or s gap")}
+                  {i < all.length - 1 && input(i, sounds.gapLabel)}
                 </span>
               ))}
             </div>

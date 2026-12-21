@@ -19,6 +19,7 @@ import {
   type ChapterId,
   type ChapterRecords,
   type ChapterTwoProgress,
+  writingDraftSchema as draftSchema,
 } from "./chapter-two-progress";
 export const SCHEMA_VERSION = 2;
 export const avatarIds = ["team", "amina", "yusuf", "mei", "leo"] as const;
@@ -187,21 +188,6 @@ const scoreKey = z.string().regex(/^[1-8]$/);
 const sessionKey = z.string().regex(/^[1-8]$/);
 const activityKey = z.string().regex(/^[1-8]-(?:[1-9]|10)$/);
 const timestamp = z.number().int().min(0).max(4102444800000);
-const rubricSchema = z.object({
-  taskCompletion: z.number().int().min(0).max(3).default(0),
-  grammarUse: z.number().int().min(0).max(3).default(0),
-  organization: z.number().int().min(0).max(3).default(0),
-  capitalizationPunctuation: z.number().int().min(0).max(3).default(0),
-});
-const draftSchema = z.object({
-  text: z.string().max(20000).default(""),
-  savedAt: timestamp.default(0),
-  submittedText: z.string().max(20000).default(""),
-  submittedAt: timestamp.nullable().default(null),
-  reviewStatus: z.enum(["not-reviewed", "needs-revision", "reviewed"]).default("not-reviewed"),
-  teacherComment: z.string().max(2000).default(""),
-  rubric: rubricSchema.prefault({}),
-});
 const sessionSchema = z.object({
   current: z.number().int().min(0).max(9).default(0),
   completed: z

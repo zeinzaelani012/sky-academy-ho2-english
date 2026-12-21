@@ -75,11 +75,11 @@ describe("Chapter 2 manifest", () => {
     }
   });
 
-  it("makes Stages 1-6 playable and keeps Stages 7-8 as placeholders", () => {
+  it("makes all 8 learning stages playable", () => {
     for (const s of chapterTwo.stages)
       for (const d of ["easy", "core", "challenging"] as const) {
-        expect(chapterTwoStagePlayable(s, d)).toBe(s.order <= 6);
-        expect(s.tasks[d]).toHaveLength(s.order <= 6 ? 10 : 0);
+        expect(chapterTwoStagePlayable(s, d)).toBe(true);
+        expect(s.tasks[d]).toHaveLength(10);
       }
   });
 });

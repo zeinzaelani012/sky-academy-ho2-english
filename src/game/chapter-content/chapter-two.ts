@@ -263,6 +263,17 @@ const transitions: Record<number, ChapterTwoScene> = {
         "The clue show ends with cheers. As the audience leaves, Chen notices a brass feather glinting on the river path — the Magpie must have flown towards the cliffs.",
     },
   },
+  7: {
+    id: "ch2-beat-07",
+    title: "To the Finder’s Desk",
+    assetId: "ch2-art-courtyard",
+    text: {
+      easy: "The R and L signs are fixed! Look — a desk with clue cards. Let’s write!",
+      core: "The cliff signs are right again. At the top, the team finds the Finder’s Desk. It’s covered in empty clue cards for the guests.",
+      challenging:
+        "With every R and L sign restored, the team reaches the clifftop Finder’s Desk, where blank clue cards and an unfinished welcome note are waiting to be written.",
+    },
+  },
 };
 const epilogue: ChapterTwoScene[] = [
   {

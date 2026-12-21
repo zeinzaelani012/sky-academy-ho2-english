@@ -629,10 +629,11 @@ export function StageEngine({
             <div className="ww-chapter-celebration" role="status">
               <Star size={24} />
               <div>
-                <strong>Chapter 1 learning stages complete!</strong>
+                <strong>{stage.finale?.title ?? "Chapter 1 learning stages complete!"}</strong>
                 <span>
-                  Wonderful work, {studentName}. The Muddle Observatory is now ready for this
-                  student and difficulty.
+                  Wonderful work, {studentName}.{" "}
+                  {stage.finale?.body ??
+                    "The Muddle Observatory is now ready for this student and difficulty."}
                 </span>
               </div>
             </div>
@@ -900,6 +901,7 @@ export function StageEngine({
           }}
           onResult={recordOutcome}
           onNext={next}
+          {...(stage.phonicsSounds ? { sounds: stage.phonicsSounds } : {})}
         />
       ) : isWriting ? (
         <WritingWorkshop
@@ -910,6 +912,14 @@ export function StageEngine({
           teacherMode={teacherMode}
           clue={clue}
           goldenSupport={goldenUnlocked || (rewardPreview && goldenPreviewActive)}
+          {...(stage.quillSupport ? { quill: stage.quillSupport } : {})}
+          {...(stage.readInstructions
+            ? {
+                onReadInstructions: () =>
+                  speech.speak([task.prompt, ...(task.writing?.support ?? [])].join(" ")),
+                instructionsAvailable: speech.available,
+              }
+            : {})}
           shieldArmed={shieldArmed}
           onShieldUsed={() => {
             setShieldUsed(true);

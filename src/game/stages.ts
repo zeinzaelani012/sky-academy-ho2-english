@@ -25,6 +25,15 @@ export interface PhonicsSpec {
   groups?: PhonicsGroup[];
   reveal?: string;
 }
+export interface PhonicsSounds {
+  name: string;
+  intro: string;
+  listen: string;
+  demo: string[];
+  labels: { sound: string; text: string }[];
+  gapLabel: string;
+  teacherCue?: string;
+}
 export interface WritingSpec {
   open?: boolean;
   wordBank: string[];
@@ -41,6 +50,8 @@ export interface WritingSpec {
   phrases?: string[];
   because?: boolean;
   doDoesHaveQuestions?: number;
+  /** Advisory Chapter 2 checks: It's/They're, a place word, capital letter and full stop. */
+  findingChecks?: boolean;
 }
 
 /** One auto-graded task. For picture tasks, `answer` and `distractors` are vocabulary ids. */
@@ -134,6 +145,13 @@ export interface StageDefinition {
   keyByTaskId?: boolean;
   /** Heading printed on teacher listening scripts; defaults to Chapter 1. */
   scriptHeading?: string;
+  phonicsSounds?: PhonicsSounds;
+  /** Results banner shown after the final learning stage. */
+  finale?: { title: string; body: string };
+  /** Writing stages: offer a button that reads the task instructions (never the student's text). */
+  readInstructions?: boolean;
+  /** Writing stages: Golden Quill starters and word bank; defaults to Chapter 1's class-book support. */
+  quillSupport?: { starters: string; bankLabel: string; bank: string };
   id: number;
   mechanic: StageMechanic;
   mechanicName: string;

@@ -8,12 +8,15 @@ import { chapterTwo, chapterTwoAsset, type ChapterTwoStage } from "./chapter-con
 import { chapterTwoStageDefinitions } from "./chapter-content/chapter-two-stages";
 import {
   completeChapterTwoStage,
+  saveChapterTwoDraft,
   saveChapterTwoSession,
   startChapterTwoAttempt,
   type ChapterTwoProgress,
 } from "./chapter-two-progress";
 import {
+  awardOpenWriting,
   completeChapterTwoStageRewards,
+  openWritingSubmissions,
   recordRecovery,
   type PowerUpId,
   type RewardState,
@@ -111,7 +114,18 @@ export function ChapterTwoStageView({
         );
       }}
       onSession={(session) => onProgress((p) => saveChapterTwoSession(p, order, session))}
-      onSaveDraft={() => undefined}
+      onSaveDraft={(activityId, draft) => {
+        onProgress((p) => saveChapterTwoDraft(p, activityId, draft));
+        const drafts = { ...progress.sessions["8"]?.drafts, [activityId]: draft };
+        onRewards((r) =>
+          awardOpenWriting(
+            r,
+            draft.submittedAt ?? draft.savedAt,
+            openWritingSubmissions(drafts),
+            3,
+          ),
+        );
+      }}
       onSpendPower={onSpendPower}
       onRecovery={(activityId) =>
         onRewards((r) => recordRecovery(r, activityId, difficulty, Date.now()))

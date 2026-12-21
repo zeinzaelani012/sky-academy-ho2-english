@@ -3947,6 +3947,11 @@
   font-size: 13px;
   line-height: 1.4;
 }
+.pc-teaching .pc-teacher-cue {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
 .pc-demo {
   display: flex;
   gap: 6px;
@@ -4169,6 +4174,10 @@
   margin: 7px 0 10px;
   font-size: 23px;
   line-height: 1.25;
+}
+.ww-read-instructions {
+  align-self: flex-start;
+  margin-bottom: 10px;
 }
 .ww-support-scroll {
   min-height: 0;

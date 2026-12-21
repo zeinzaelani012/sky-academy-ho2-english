@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Difficulty } from "./content";
-import { starsForPercent, type StageSession } from "./state";
+import { starsForPercent, type StageSession, type WritingDraft } from "./state";
 
 export const chapterIds = ["ch1", "ch2"] as const;
 export type ChapterId = (typeof chapterIds)[number];
@@ -13,6 +13,22 @@ const stageRecordSchema = z.object({
   bestTime: z.number().min(0).max(31536000000).nullable().default(null),
   attempts: z.number().int().min(0).max(100000).default(0),
 });
+const timestamp = z.number().int().min(0).max(4102444800000);
+const rubricSchema = z.object({
+  taskCompletion: z.number().int().min(0).max(3).default(0),
+  grammarUse: z.number().int().min(0).max(3).default(0),
+  organization: z.number().int().min(0).max(3).default(0),
+  capitalizationPunctuation: z.number().int().min(0).max(3).default(0),
+});
+export const writingDraftSchema = z.object({
+  text: z.string().max(20000).default(""),
+  savedAt: timestamp.default(0),
+  submittedText: z.string().max(20000).default(""),
+  submittedAt: timestamp.nullable().default(null),
+  reviewStatus: z.enum(["not-reviewed", "needs-revision", "reviewed"]).default("not-reviewed"),
+  teacherComment: z.string().max(2000).default(""),
+  rubric: rubricSchema.prefault({}),
+});
 const stageSessionSchema = z.object({
   current: z.number().int().min(0).max(9).default(0),
   completed: z
@@ -22,7 +38,9 @@ const stageSessionSchema = z.object({
     .default([]),
   outcomes: z.array(outcome).max(10).default([]),
   elapsed: z.number().min(0).max(31536000000).default(0),
-  drafts: z.record(z.string(), z.never()).default({}),
+  drafts: z
+    .record(z.string().regex(/^ch2-(?:a1|a2|b1)-s8-task(?:0[1-9]|10)$/), writingDraftSchema)
+    .default({}),
 });
 export const chapterTwoProgressSchema = z.object({
   prologueSeen: z.boolean().default(false),
@@ -120,13 +138,47 @@ export function saveChapterTwoSession(
   session: StageSession,
 ): ChapterTwoProgress {
   const { current, completed, outcomes, elapsed } = session;
+  const drafts =
+    order === 8 ? newestDrafts(progress.sessions["8"]?.drafts ?? {}, session.drafts) : {};
   return {
     ...progress,
     sessions: {
       ...progress.sessions,
-      [order]: { current, completed: [...completed], outcomes: [...outcomes], elapsed, drafts: {} },
+      [order]: { current, completed: [...completed], outcomes: [...outcomes], elapsed, drafts },
     },
   };
+}
+/** Explicit draft writes are authoritative; stale session copies never overwrite them. */
+export function saveChapterTwoDraft(
+  progress: ChapterTwoProgress,
+  activityId: string,
+  draft: WritingDraft,
+): ChapterTwoProgress {
+  const session = progress.sessions["8"] ?? {
+    current: 0,
+    completed: [],
+    outcomes: [],
+    elapsed: 0,
+    drafts: {},
+  };
+  return {
+    ...progress,
+    sessions: {
+      ...progress.sessions,
+      8: { ...session, drafts: { ...session.drafts, [activityId]: draft } },
+    },
+  };
+}
+function newestDrafts(
+  a: Record<string, WritingDraft>,
+  b: Record<string, WritingDraft>,
+): Record<string, WritingDraft> {
+  const drafts = { ...b };
+  for (const [id, draft] of Object.entries(a)) {
+    const other = drafts[id];
+    if (!other || draft.savedAt >= other.savedAt) drafts[id] = draft;
+  }
+  return drafts;
 }
 
 function mergeOne(existing: ChapterTwoProgress, imported: ChapterTwoProgress): ChapterTwoProgress {
@@ -151,11 +203,21 @@ function mergeOne(existing: ChapterTwoProgress, imported: ChapterTwoProgress): C
     prologueSeen: existing.prologueSeen || imported.prologueSeen,
     scores,
     stages,
-    sessions: { ...imported.sessions, ...existing.sessions },
+    sessions: mergeSessions(existing.sessions, imported.sessions),
     bossComplete: existing.bossComplete || imported.bossComplete,
     assessment: { ...imported.assessment, ...existing.assessment },
     unlockAll: existing.unlockAll,
   };
+}
+function mergeSessions(
+  existing: ChapterTwoProgress["sessions"],
+  imported: ChapterTwoProgress["sessions"],
+): ChapterTwoProgress["sessions"] {
+  const sessions = { ...imported, ...existing };
+  const a = existing["8"];
+  const b = imported["8"];
+  if (a && b) sessions["8"] = { ...a, drafts: newestDrafts(a.drafts, b.drafts) };
+  return sessions;
 }
 export function mergeChapterRecords(
   existing: ChapterRecords | undefined,

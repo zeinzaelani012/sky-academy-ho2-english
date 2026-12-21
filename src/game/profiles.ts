@@ -279,7 +279,7 @@ const rewardSchema = z.object({
     source: z.string().min(1).max(300),
     teacherGranted: z.boolean(),
   })).max(14).default([]),
-  recoveredActivities: z.array(z.string().min(1).max(100)).max(240).default([]),
+  recoveredActivities: z.array(z.string().min(1).max(100)).max(1000).default([]),
   transactions: z.array(rewardTransactionSchema).max(10000).default([]),
   checklistViewed: z.boolean().default(false),
   stageOutcomes: z.record(scoreKey, z.array(z.enum(["first", "retry", "revealed"])).max(10)).default({}),

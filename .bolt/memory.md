@@ -2,22 +2,26 @@
 
 ## Product intent & audience
 
-- Not yet inferred; project is in setup phase (Vite + React scaffold, dependencies installed, no feature requests seen).
+- Grammar learning app with gamified "stages" (e.g., "Preposition Porch"); students progress through chapters (Chapter 1, Chapter 2) and phases of fixes/features.
+- Tracks per-student learning metrics, including "recoveries" (answered correctly after a mistake).
 
 ## Brand personality & voice
 
-- Not yet inferred.
+- Playful, kid-friendly framing: whimsical stage/location names (Preposition Porch, ant diagram) and plain-language explanations of technical changes.
 
 ## Visual design & UX direction
 
-- Not yet inferred.
+- Two-column stage layouts: main content + side panel (picture or diagram).
+- Tall pictures or long questions must scroll inside their own panel, never stretch the page or cut off the top of an image.
+- App should be checked at both small and large window sizes (responsive behavior matters).
 
 ## Decisions, constraints & rationale
 
 - Framework: Vite + React (user-specified).
-- Dependency install completed cleanly: 525 packages, no vulnerabilities.
+- Raised the cap on recorded recoveries per student so Chapter 2 recovery counts aren't lost after a busy Chapter 1.
+- Constrained scrolling in stage side panels to the panel itself to prevent page-level layout shifts.
 
 ## Open questions & assumptions
 
-- Product purpose, audience, and brand direction are unknown — awaiting first feature/design request.
-- No `.bolt/prompt` present; no global user instructions established yet.
+- Assistant could not visually verify stages on screen; user should confirm layout in preview at small and large window sizes before sending Phase 16.
+- Phase 16 content not yet provided; more fixes/features expected.

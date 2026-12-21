@@ -7,6 +7,7 @@ import {
   Compass,
   GraduationCap,
   Home,
+  Layers,
   Maximize,
   Minimize,
   Music2,
@@ -43,7 +44,12 @@ import { useAcademy } from "./use-academy";
 import { AcademyModal, Stars, StoryPanel } from "./shared";
 import { ClassroomMap } from "./map";
 import { LearningMenu } from "./learning";
-import { activeProfile, exportBackup } from "./profiles";
+import { activeChapterId, activeProfile, chapterTwoProgress, exportBackup, setActiveChapter, updateChapterTwo } from "./profiles";
+import { ChapterHub, type ChapterSummary } from "./chapter-hub";
+import { ChapterTwoMap, ChapterTwoPrologue } from "./chapter-two-map";
+import { ChapterTwoLearningMenu } from "./chapter-two-learning";
+import { chapterTwo, chapterTwoAsset, chapterTwoStagePlayable, type ChapterTwoStage } from "./chapter-content/chapter-two";
+import { chapterTwoStars, type ChapterId } from "./chapter-two-progress";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
 import { ArtImage } from "./art-image";
@@ -80,6 +86,7 @@ import { chapterFinished, continueDestination, viewEpilogue, chooseConfidence, s
 
 type View =
   | "dashboard"
+  | "chapters"
   | "map"
   | "prologue"
   | "stage"
@@ -133,6 +140,9 @@ function newBossBattleId(): string {
 export function Academy() {
   const { app, setApp, restoreApp, state, setState, storageError, loadError, ready } = useAcademy();
   const student = activeProfile(app);
+  const chapterId = activeChapterId(app);
+  const ch2 = chapterTwoProgress(app);
+  const [comingSoon, setComingSoon] = useState<ChapterTwoStage | "boss" | null>(null);
   const chapterContext = useRef("");
   const [chapterPreview, setChapterPreview] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
@@ -213,9 +223,9 @@ export function Academy() {
       setToast(loadError || "This browser cannot save progress. Keep this tab open and export a JSON backup before leaving.");
   }, [storageError, loadError]);
   useEffect(() => {
-    if (view === "map")
+    if (view === "map" && chapterId === "ch1")
       setState((s) => ({ ...s, rewards: markMapEntered(s.rewards, s.difficulty, Date.now()) }));
-  }, [view]);
+  }, [view, chapterId]);
   useEffect(() => {
     if (!ready) return;
     const current = new Set(state.rewards.achievements.map((record) => record.id));
@@ -239,6 +249,7 @@ export function Academy() {
   useEffect(() => {
     const titles: Record<View, string> = {
       dashboard: "Teacher Dashboard",
+      chapters: "Chapter Selector",
       map: "Chapter Map",
       prologue: "Prologue",
       stage: "Island Stage",
@@ -251,8 +262,8 @@ export function Academy() {
       inventory: "Inventory",
       achievements: "Achievements",
     };
-    document.title = `${titles[view]} | Sky Academy: My Classes`;
-  }, [view]);
+    document.title = `${titles[view]} | Sky Academy: ${chapterId === "ch2" ? chapterTwo.title : chapterOne.title}`;
+  }, [view, chapterId]);
   useEffect(() => {
     if (!ready) return;
     const context = `${app.activeProfileId}:${state.difficulty}`;
@@ -260,7 +271,8 @@ export function Academy() {
       const first = !chapterContext.current;
       chapterContext.current = context;
       setChapterPreview(false);
-      setView(first ? state.chapter.resume ?? "dashboard" : "dashboard");
+      if (first && state.chapter.resume) setApp(a => setActiveChapter(a, "ch1"));
+      setView(first ? state.chapter.resume ?? "dashboard" : "chapters");
       return;
     }
     if (chapterPreview) return;
@@ -295,7 +307,9 @@ export function Academy() {
     if (!preview) setState(s => ({ ...s, rewards: markChecklistViewed(s.rewards, s.difficulty, Date.now(), openWritingSubmissions(s.sessions[8]?.drafts), 2) }));
     setView("assessment");
   };
+  const showChapterOne = () => setApp(a => setActiveChapter(a, "ch1"));
   const continueAdventure = () => {
+    showChapterOne();
     const destination = continueDestination(state);
     setChapterPreview(false);
     if (destination.stageId !== undefined) setStageId(destination.stageId);
@@ -308,6 +322,7 @@ export function Academy() {
     }
     setStageId(id);
     if (!engineStages[id]) { setToast("This island is unavailable. Ask your teacher to run Content Audit."); return; }
+    showChapterOne();
     setView("stage");
   };
   const visitBoss = () => {
@@ -315,7 +330,24 @@ export function Academy() {
       setToast("Complete Writing Workshop at this difficulty to unlock Muddle Observatory.");
       return;
     }
+    showChapterOne();
     setView("bossStory");
+  };
+  const chapterSummaries: ChapterSummary[] = [
+    { id: "ch1", number: 1, title: chapterOne.title, subtitle: "School Subjects, Supplies & Schedules", boss: "The Muddle Master",
+      stagesDone: Object.keys(state.scores).length, stars: totalStars(state), bossDefeated: state.bossComplete,
+      canDo: chapterFinished(state) ? "Can-Do reflection submitted" : "Can-Do reflection not yet submitted",
+      started: state.prologueSeen || Object.keys(state.scores).length > 0 },
+    { id: "ch2", number: 2, title: chapterTwo.title, subtitle: chapterTwo.subtitle, boss: chapterTwo.boss.name,
+      stagesDone: Object.keys(ch2.scores).length, stars: chapterTwoStars(ch2), bossDefeated: ch2.bossComplete,
+      canDo: `${Object.keys(ch2.assessment).length}/${chapterTwo.canDo.length} Can-Do goals rated`,
+      started: ch2.prologueSeen || Object.keys(ch2.scores).length > 0 },
+  ];
+  const enterChapter = (id: ChapterId) => {
+    if (id === "ch1") { continueAdventure(); return; }
+    setApp(a => setActiveChapter(a, "ch2"));
+    setChapterPreview(false);
+    setView(ch2.prologueSeen ? "map" : "prologue");
   };
   const openPanel = (panel: ManagementPanel) => {
     if (panel === "rewards" && !teacherMode) {
@@ -371,6 +403,10 @@ export function Academy() {
     exportBackup(app);
     setToast("Classroom backup exported with all students and difficulties.");
   };
+  const openChapterTwoStage = (stage: ChapterTwoStage) => {
+    if (chapterTwoStagePlayable(stage, state.difficulty)) return;
+    setComingSoon(stage);
+  };
   const openLearning = (nextTab = "Vocabulary") => {
     setTab(nextTab);
     go("learning");
@@ -423,8 +459,19 @@ export function Academy() {
               <GraduationCap size={27} />
             </span>
             <span>
-              Sky Academy<small>MY CLASSES · CHAPTER 1</small>
+              Sky Academy<small>{chapterId === "ch2" ? "FINDING THINGS · CHAPTER 2" : "MY CLASSES · CHAPTER 1"}</small>
             </span>
+          </Button>
+          <Button
+            variant="ghost"
+            className="topbar-chapter"
+            onClick={() => go("chapters")}
+            title="Open the chapter selector"
+            aria-label={`Active chapter: Chapter ${chapterId === "ch2" ? 2 : 1}. Open the chapter selector`}
+          >
+            <Layers size={16} />
+            <span>Ch {chapterId === "ch2" ? 2 : 1}</span>
+            <strong>{chapterId === "ch2" ? chapterTwo.title : chapterOne.title}</strong>
           </Button>
           <span className="topbar-divider" />
           <Button
@@ -440,9 +487,9 @@ export function Academy() {
             {difficulty?.name} <strong>{difficulty?.level}</strong>
           </span>
           <div className="topbar-rewards">
-            <span title="Chapter stars">
+            <span title={`Chapter ${chapterId === "ch2" ? 2 : 1} stars`}>
               <Star className="reward-star" size={21} />
-              <strong>{totalStars(state)}</strong>
+              <strong>{chapterId === "ch2" ? chapterTwoStars(ch2) : totalStars(state)}</strong>
             </span>
             <Button
               variant="ghost"
@@ -507,7 +554,7 @@ export function Academy() {
               state={state}
               teacherMode={teacherMode}
               onPanel={openPanel}
-              onStart={continueAdventure}
+              onStart={() => setView("chapters")}
               onLesson={visitLesson}
               onBoss={visitBoss}
               onDifficulty={(id) => setState((s) => ({ ...s, difficulty: id }))}
@@ -525,7 +572,59 @@ export function Academy() {
               onAchievements={() => setView("achievements")}
             />
           )}
-          {view === "map" && (
+          {view === "chapters" && (
+            <ChapterHub
+              chapters={chapterSummaries}
+              activeChapterId={chapterId}
+              studentName={student.name}
+              studentAvatar={student.avatar}
+              difficulty={state.difficulty}
+              onDifficulty={(id) => setState((s) => ({ ...s, difficulty: id }))}
+              onProfiles={() => openPanel("profiles")}
+              onEnter={enterChapter}
+            />
+          )}
+          {view === "map" && chapterId === "ch2" && (
+            <ChapterTwoMap
+              progress={ch2}
+              difficulty={state.difficulty}
+              studentName={student.name}
+              studentAvatar={student.avatar}
+              onProfiles={() => openPanel("profiles")}
+              onStage={openChapterTwoStage}
+              onBoss={() => setComingSoon("boss")}
+              onLearning={openLearning}
+              onPrologue={() => setView("prologue")}
+              onHub={() => setView("chapters")}
+            />
+          )}
+          {view === "prologue" && chapterId === "ch2" && (
+            <ChapterTwoPrologue
+              key={`${student.id}-${state.difficulty}`}
+              difficulty={state.difficulty}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              onFinish={() => {
+                setApp((a) => updateChapterTwo(a, (p) => ({ ...p, prologueSeen: true })));
+                setView("map");
+              }}
+              onBack={() => setView("map")}
+            />
+          )}
+          {view === "learning" && chapterId === "ch2" && (
+            <ChapterTwoLearningMenu
+              tab={tab}
+              setTab={setTab}
+              difficulty={state.difficulty}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              onVoice={(voiceURI) => setState((s) => ({ ...s, voiceURI }))}
+              onSpeechVolume={(speechVolume) => setState((s) => ({ ...s, speechVolume }))}
+              onBack={() => setView("map")}
+              onPrologue={() => setView("prologue")}
+            />
+          )}
+          {view === "map" && chapterId === "ch1" && (
             <ClassroomMap
               state={state}
               onEpilogue={() => openEpilogue()}
@@ -547,7 +646,7 @@ export function Academy() {
               onAssessment={() => openAssessment()}
             />
           )}
-          {view === "prologue" && (
+          {view === "prologue" && chapterId === "ch1" && (
             <StoryPanel
               art={narrativeArt.prologue}
               eyebrow="PROLOGUE · A NEW SCHOOL DAY"
@@ -665,7 +764,7 @@ export function Academy() {
           {view === "achievements" && (
             <AchievementGallery state={state} onBack={() => setView("dashboard")} />
           )}
-          {view === "learning" && (
+          {view === "learning" && chapterId === "ch1" && (
             <LearningMenu
               state={state}
               studentName={student.name}
@@ -703,6 +802,14 @@ export function Academy() {
             >
               <Home size={16} />
               Dashboard
+            </Button>
+            <Button
+              variant="ghost"
+              className={view === "chapters" ? "footer-active" : ""}
+              onClick={() => go("chapters")}
+            >
+              <Layers size={16} />
+              Chapters
             </Button>
             <Button
               variant="ghost"
@@ -860,6 +967,47 @@ export function Academy() {
                 {view === "bossBattle" ? "Save and leave" : "Leave activity"}
                 <ArrowRight />
               </Button>
+            </div>
+          )}
+        </AcademyModal>
+        <AcademyModal
+          title="Coming in next build phase"
+          description={
+            comingSoon === "boss"
+              ? `${chapterTwo.boss.name} · ${chapterTwo.boss.place} · ${chapterTwo.boss.maxHP} HP`
+              : comingSoon
+                ? `Stage ${comingSoon.order}: ${comingSoon.title} · ${comingSoon.skill}`
+                : ""
+          }
+          open={comingSoon !== null}
+          onClose={() => setComingSoon(null)}
+          container={stageElement}
+        >
+          {comingSoon && (
+            <div className="coming-soon">
+              <ArtImage
+                art={chapterTwoAsset(comingSoon === "boss" ? chapterTwo.boss.assetIds[0] ?? "ch2-map" : comingSoon.assetId)}
+                className="coming-soon-art"
+              />
+              <p>
+                {comingSoon === "boss"
+                  ? `The ${chapterTwo.boss.taskCount}-item battle against ${chapterTwo.boss.name} is being built. Practise the Chapter 2 words and grammar so your class is ready.`
+                  : `${comingSoon.focus} Activities for this stage arrive in the next build. The Learning Menu is ready now.`}
+              </p>
+              <div className="confirmation-actions">
+                <Button variant="outline" onClick={() => setComingSoon(null)}>
+                  Back to map
+                </Button>
+                <Button
+                  variant="adventure"
+                  onClick={() => {
+                    setComingSoon(null);
+                    openLearning("Vocabulary");
+                  }}
+                >
+                  <BookOpen /> Open Learning Menu
+                </Button>
+              </div>
             </div>
           )}
         </AcademyModal>

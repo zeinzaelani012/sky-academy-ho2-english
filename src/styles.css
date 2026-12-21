@@ -5430,3 +5430,422 @@
   .teacher-guide-print-root p, .teacher-guide-print-root li { margin-bottom: 8pt; orphans: 3; widows: 3; }
   @page { margin: 18mm; }
 }
+
+/* Chapter selector hub */
+.topbar-chapter {
+  gap: 7px;
+  padding: 0 10px;
+  margin-left: 6px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.topbar-chapter span {
+  font-weight: 900;
+  color: var(--sky-deep);
+}
+.topbar-chapter strong {
+  font-weight: 800;
+}
+.topbar-chapter:hover {
+  background: var(--accent);
+}
+.chapter-hub {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 48px 16px;
+  background: var(--background);
+  overflow-y: auto;
+}
+.chapter-hub-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-shrink: 0;
+}
+.chapter-hub-heading h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+.chapter-hub-heading p {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  margin-top: 6px;
+}
+.chapter-hub-context {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.chapter-hub-context .team-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto;
+  padding: 6px 12px;
+  text-align: left;
+}
+.chapter-hub-context .team-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.chapter-hub-levels {
+  display: flex;
+  gap: 8px;
+}
+.chapter-hub-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.chapter-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+}
+.chapter-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px var(--shadow-ink);
+}
+.chapter-card.active {
+  border: 2px solid var(--primary);
+}
+.chapter-card-art {
+  position: relative;
+  height: 168px;
+  flex-shrink: 0;
+  background: var(--secondary);
+}
+.chapter-card-art > img,
+.chapter-card-art > .art-fallback {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chapter-card-number,
+.chapter-card-current {
+  position: absolute;
+  top: 12px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.chapter-card-number {
+  left: 12px;
+  background: var(--veil);
+  color: var(--scene-ink);
+}
+.chapter-card-current {
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.chapter-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px 18px;
+}
+.chapter-card-body h2 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.chapter-card-body > p {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.chapter-card-boss {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: var(--reward-soft);
+  color: var(--foreground);
+}
+.chapter-card-progress {
+  margin-top: 6px;
+}
+.chapter-card-progress progress {
+  width: 100%;
+  height: 9px;
+  margin: 6px 0 8px;
+}
+.chapter-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.chapter-card-stats span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chapter-card-stats svg {
+  color: var(--reward);
+}
+.boss-badge {
+  color: var(--muted-foreground);
+}
+.boss-badge.defeated {
+  color: var(--primary);
+}
+.boss-badge.defeated svg {
+  color: var(--primary);
+}
+.chapter-card-body > button {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.chapter-hub-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+/* Chapter 2 map and prologue */
+.ch2-marker .island-label {
+  top: 50px;
+}
+.ch2-marker .island-label small {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+.ch2-marker .island-label .stars {
+  margin-top: 2px;
+}
+.ch2-boss-marker .island-node {
+  width: 50px;
+  height: 50px;
+  background: var(--reward-soft);
+  color: var(--foreground);
+}
+.ch2-boss-marker.unlocked .island-node {
+  background: var(--reward);
+}
+.ch2-boss-marker .island-label {
+  left: auto;
+  right: -18px;
+  transform: none;
+}
+.ch2-story-listen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.ch2-beat-dots {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+.ch2-beat-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: width 0.25s, background 0.25s;
+}
+.ch2-beat-dots .seen {
+  background: var(--sky);
+}
+.ch2-beat-dots .active {
+  width: 28px;
+  border-radius: 5px;
+  background: var(--primary);
+}
+.coming-soon {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.coming-soon-art {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.coming-soon p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Chapter 2 learning menu */
+.ch2-learning-actions {
+  display: flex;
+  gap: 10px;
+}
+.ch2-level-chip {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--reward-soft);
+  color: var(--foreground);
+}
+.ch2-diagram-tile {
+  display: grid;
+  place-items: center;
+}
+.prep-diagram {
+  position: relative;
+  display: inline-block;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.prep-diagram strong {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--sky-deep);
+}
+.prep-bucket {
+  position: absolute;
+  left: 38px;
+  bottom: 30px;
+  width: 44px;
+  height: 40px;
+  background: var(--sky-deep);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
+  border-radius: 2px;
+}
+.prep-ball {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--destructive);
+  box-shadow: inset -4px -4px 0 oklch(0 0 0 / 15%);
+  z-index: 1;
+}
+.prep-in .prep-ball { left: 49px; bottom: 44px; }
+.prep-in .prep-bucket { z-index: 2; height: 30px; }
+.prep-on .prep-ball { left: 49px; bottom: 70px; }
+.prep-under .prep-bucket { bottom: 58px; height: 34px; }
+.prep-under .prep-ball { left: 49px; bottom: 30px; }
+.prep-shelf {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 54px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--muted-foreground);
+}
+.prep-next-to .prep-bucket { left: 22px; }
+.prep-next-to .prep-ball { left: 72px; bottom: 30px; }
+.prep-behind .prep-bucket { z-index: 2; }
+.prep-behind .prep-ball { left: 62px; bottom: 56px; opacity: 0.75; }
+.prep-between .prep-bucket { left: 10px; width: 34px; height: 34px; }
+.prep-between .prep-bucket.second { left: 76px; }
+.prep-between .prep-ball { left: 49px; bottom: 30px; }
+.ch2-guide-title h3 {
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 6px 0 8px;
+}
+.ch2-guide-title p {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.ch2-diagram-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0 8px;
+}
+.ch2-exchanges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin-top: 12px;
+}
+.ch2-exchange {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.ch2-exchange p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.ch2-exchange-prompt {
+  font-weight: 800;
+}
+.ch2-exchange-answer {
+  color: var(--primary);
+  padding-left: 8px;
+}
+.ch2-sound-pairs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.ch2-sound-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.ch2-sound-pair span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.sound-l {
+  color: var(--sky-deep);
+}
+.sound-r {
+  color: var(--destructive);
+}

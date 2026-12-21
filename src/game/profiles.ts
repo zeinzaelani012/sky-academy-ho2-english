@@ -10,6 +10,16 @@ import {
 } from "./state";
 import { freshRewards, mergeRewards } from "./rewards";
 import { chapterSchema, mergeChapter } from "./chapter";
+import {
+  chapterIds,
+  chapterRecordsSchema,
+  freshChapterRecords,
+  freshChapterTwo,
+  mergeChapterRecords,
+  type ChapterId,
+  type ChapterRecords,
+  type ChapterTwoProgress,
+} from "./chapter-two-progress";
 export const SCHEMA_VERSION = 2;
 export const avatarIds = ["team", "amina", "yusuf", "mei", "leo"] as const;
 export type AvatarId = (typeof avatarIds)[number];
@@ -18,6 +28,8 @@ export interface StudentProfile {
   name: string;
   avatar: AvatarId;
   progress: Record<Difficulty, Progress>;
+  /** Chapter 1 stays in `progress`; later chapters live here so older saves load unchanged. */
+  chapters?: ChapterRecords;
 }
 export interface AppState {
   schemaVersion: 2;
@@ -25,6 +37,7 @@ export interface AppState {
   settings: AudioSettings & { difficulty: Difficulty };
   teacher: { pinHash: string };
   activeProfileId: string;
+  activeChapterId?: ChapterId;
   profiles: StudentProfile[];
 }
 export function hashPin(pin: string): string {
@@ -45,6 +58,7 @@ export function newProfile(id: string, name: string, avatar: AvatarId = "team"):
     name,
     avatar,
     progress: { easy: freshProgress(), core: freshProgress(), challenging: freshProgress() },
+    chapters: freshChapterRecords(),
   };
 }
 export function freshApp(): AppState {
@@ -53,7 +67,31 @@ export function freshApp(): AppState {
     settings: { difficulty: "core", ...defaultAudioSettings() },
     teacher: { ...defaultTeacher },
     activeProfileId: "profile-1",
+    activeChapterId: "ch1",
     profiles: [newProfile("profile-1", "Class Team")],
+  };
+}
+export function activeChapterId(app: AppState): ChapterId {
+  return app.activeChapterId ?? "ch1";
+}
+export function setActiveChapter(app: AppState, id: ChapterId): AppState {
+  return activeChapterId(app) === id ? app : { ...app, activeChapterId: id };
+}
+export function chapterTwoProgress(app: AppState): ChapterTwoProgress {
+  return activeProfile(app).chapters?.ch2[app.settings.difficulty] ?? freshChapterTwo();
+}
+export function updateChapterTwo(
+  app: AppState,
+  update: (progress: ChapterTwoProgress) => ChapterTwoProgress,
+): AppState {
+  const difficulty = app.settings.difficulty;
+  return {
+    ...app,
+    profiles: app.profiles.map((p) => {
+      if (p.id !== app.activeProfileId) return p;
+      const chapters = p.chapters ?? freshChapterRecords();
+      return { ...p, chapters: { ...chapters, ch2: { ...chapters.ch2, [difficulty]: update(chapters.ch2[difficulty]) } } };
+    }),
   };
 }
 export function activeProfile(app: AppState): StudentProfile {
@@ -118,6 +156,7 @@ export function removeProfile(app: AppState, id: string): AppState {
   };
 }
 export function resetDifficulty(app: AppState): AppState {
+  if (activeChapterId(app) === "ch2") return updateChapterTwo(app, freshChapterTwo);
   return {
     ...app,
     profiles: app.profiles.map((p) =>
@@ -323,6 +362,7 @@ const profileSchema = z.object({
       challenging: progressSchema.prefault({}),
     })
     .prefault({}),
+  chapters: chapterRecordsSchema,
 }).superRefine((profile, ctx) => {
   for (const difficulty of ["easy", "core", "challenging"] as const) {
     for (const response of profile.progress[difficulty].chapter.history) {
@@ -345,6 +385,7 @@ const appSchema = z
       })
       .prefault({}),
     activeProfileId: z.string().optional(),
+    activeChapterId: z.enum(chapterIds).default("ch1"),
     profiles: z.array(profileSchema).min(1).max(100),
   })
   .superRefine((app, ctx) => {
@@ -419,6 +460,7 @@ export function mergeProfiles(
         return {
           ...base,
           id: old.id,
+          chapters: mergeChapterRecords(old.chapters, p.chapters),
           progress: {
             easy: { ...base.progress.easy, bossComplete: old.progress.easy.bossComplete || p.progress.easy.bossComplete, epilogueSeen: old.progress.easy.epilogueSeen || p.progress.easy.epilogueSeen, chapter: mergeChapter(old.progress.easy.chapter, p.progress.easy.chapter, old.id, "easy"), rewards: mergeRewards(old.progress.easy.rewards, p.progress.easy.rewards) },
             core: { ...base.progress.core, bossComplete: old.progress.core.bossComplete || p.progress.core.bossComplete, epilogueSeen: old.progress.core.epilogueSeen || p.progress.core.epilogueSeen, chapter: mergeChapter(old.progress.core.chapter, p.progress.core.chapter, old.id, "core"), rewards: mergeRewards(old.progress.core.rewards, p.progress.core.rewards) },

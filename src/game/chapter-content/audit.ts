@@ -9,10 +9,11 @@ export interface ContentAudit {
   banks: { id: string; label: string; counts: number[] }[]; findings: AuditFinding[];
 }
 const mechanics = ['picture-pack','sentence-bridge','evidence-explorer','timetable-trails','sound-sonar','role-play-spotlight','phonics-cliffs','writing-workshop'];
-const phonicsModes = ['choice','gap','audio-choice','sort','select','odd','count','arrange','dictation'];
-const bossKinds = ['choice','text','arrange','multi-select','sort','speaking'];
-const text = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0;
-const norm = (s: string) => normalizeAnswer(s).replace(/[.!?]+$/g, '');
+export const phonicsModes = ['choice','gap','audio-choice','sort','select','odd','count','arrange','dictation'];
+export const bossKinds = ['choice','text','arrange','multi-select','sort','speaking'];
+export const text = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0;
+export const norm = (s: string) => normalizeAnswer(s).replace(/[.!?]+$/g, '');
+export const overallStatus = (findings: AuditFinding[]): AuditStatus => findings.some(f => f.status === 'Fail') ? 'Fail' : findings.some(f => f.status === 'Warning') ? 'Warning' : 'Pass';
 const permutations = (items: string[]): string[][] => items.length ? items.flatMap((item, index) => permutations(items.filter((_, i) => i !== index)).map(tail => [item, ...tail])) : [[]];
 export const trailSolutionCount = (answers: string[], rules: TrailRule[]) => permutations(answers).filter(order => satisfiesTrail(order, rules)).length;
 
@@ -161,5 +162,5 @@ export function runContentAudit(chapter: ChapterManifest = chapterOne): ContentA
   const checks = ['Chapter inventory','Task ID','Task assignment','Task type','Prompt and feedback','Options','Answer data','Listening script','Manual assessment','Unique timetable solution','Distinct difficulties','Stage order','Next-stage reference','Stage narrative','Asset reference','Installed rewards','Boss Item 12 coverage','Boss completion path','Boss configuration','Boss conclusion','Reachability'];
   for (const check of checks) if (!findings.some(f => f.check === check && f.status === 'Fail')) add('Pass',check,[],check === 'Chapter inventory' ? `${normalTotal} normal + ${bossTotal} boss = ${normalTotal + bossTotal} playable tasks. Supporting content excluded.` : 'All applicable content records passed.');
   add('Warning','Human review',[],'Automated checks cannot certify every reasonable wording, illustration composition, age suitability, audible device output, or physical printing; review these separately.');
-  return { status: findings.some(f => f.status === 'Fail') ? 'Fail' : findings.some(f => f.status === 'Warning') ? 'Warning' : 'Pass', normalTotal, bossTotal, total: normalTotal + bossTotal, banks, findings };
+  return { status: overallStatus(findings), normalTotal, bossTotal, total: normalTotal + bossTotal, banks, findings };
 }

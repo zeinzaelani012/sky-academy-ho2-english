@@ -30,6 +30,7 @@ import { bossUnlocked, isUnlocked, totalStars, type GameState } from "./state";
 import { achievements as achievementCatalog, inventoryTotal, powerUps } from "./rewards";
 import { PowerIcon } from "./reward-views";
 import { continueDestination, epilogueStatus, latestReflection } from "./chapter";
+import { chapterTwoStars, freshChapterTwo, type ChapterId } from "./chapter-two-progress";
 import { Stars } from "./shared";
 export function ProfileAvatar({ avatar, small = false }: { avatar: AvatarId; small?: boolean }) {
   return (
@@ -69,6 +70,7 @@ export function TeacherDashboard({
   onPreviewEpilogue,
   onPreviewAssessment,
   onContentAudit,
+  onClassOverview,
   onTeacherGuide,
 }: {
   app: AppState;
@@ -83,16 +85,18 @@ export function TeacherDashboard({
   onSettings: () => void;
   onAssessment: () => void;
   onExport: () => void;
-  onTeacherAction: (action: "stages" | "boss" | "powers" | "exit") => void;
+  onTeacherAction: (action: "stages" | "boss" | "powers" | "exit", chapter?: ChapterId) => void;
   onInventory: () => void;
   onAchievements: () => void;
   onEpilogue: () => void;
   onPreviewEpilogue: () => void;
   onPreviewAssessment: () => void;
   onContentAudit: () => void;
+  onClassOverview: () => void;
   onTeacherGuide: () => void;
 }) {
   const student = activeProfile(app);
+  const ch2 = student.chapters?.ch2[state.difficulty] ?? freshChapterTwo();
   const complete = Object.keys(state.scores).length;
   const reflection = latestReflection(state.chapter);
   const confidence = state.chapter.draft.filter(v => v !== null);
@@ -173,11 +177,12 @@ export function TeacherDashboard({
             </strong>
           </div>
           <div>
-            <strong>Chapter progress</strong>
+            <strong>Chapter 1 progress</strong>
             <span>{totalStars(state)} / 24 stars</span>
             <small>
               Next: {nextLabel}
             </small>
+            <small>Chapter 2: {Object.keys(ch2.scores).length}/8 stages · {chapterTwoStars(ch2)} / 24 stars</small>
           </div>
         </div>
         <div className="dashboard-left-nav">
@@ -304,14 +309,21 @@ export function TeacherDashboard({
             </span>
             <div>
               <Button variant="teacher" size="sm" onClick={onTeacherGuide}><BookOpen size={13} /> Teacher Guide</Button>
+              <Button variant="teacher" size="sm" onClick={onClassOverview}><Users size={13} /> Class Overview</Button>
               <Button variant="teacher" size="sm" onClick={onContentAudit}><ClipboardCheck size={13} /> Content Audit</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewEpilogue}>Preview Epilogue</Button>
               <Button variant="teacher" size="sm" onClick={onPreviewAssessment}>Demonstrate Can-Do</Button>
-              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("stages")}>
-                {state.unlockAll ? "Restore stage locks" : "Unlock all stages"}
+              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("stages", "ch1")}>
+                Ch 1 · {state.unlockAll ? "Restore stage locks" : "Unlock all stages"}
               </Button>
-              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("boss")}>
-                {state.unlockBoss ? "Restore boss lock" : "Unlock boss"}
+              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("boss", "ch1")}>
+                Ch 1 · {state.unlockBoss ? "Restore boss lock" : "Unlock boss"}
+              </Button>
+              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("stages", "ch2")}>
+                Ch 2 · {ch2.unlockAll ? "Restore stage locks" : "Unlock all stages"}
+              </Button>
+              <Button variant="teacher" size="sm" onClick={() => onTeacherAction("boss", "ch2")}>
+                Ch 2 · {ch2.unlockBoss ? "Restore boss lock" : "Unlock boss"}
               </Button>
               <Button variant="teacher" size="sm" onClick={() => onPanel("rewards")}>
                 Rewards controls

@@ -17,6 +17,7 @@ import {
   activeProfile,
   addProfile,
   avatarIds,
+  chapterOneOnlyBackup,
   exportBackup,
   freshApp,
   hashPin,
@@ -35,6 +36,7 @@ import {
 } from "./profiles";
 import { difficulties } from "./content";
 import { totalStars } from "./state";
+import { chapterTwoStars } from "./chapter-two-progress";
 import type { Dispatch, SetStateAction } from "react";
 import { TeacherRewardsPanel } from "./reward-views";
 
@@ -77,6 +79,7 @@ export function Management({
   const [resetText, setResetText] = useState("");
   const [imported, setImported] = useState<AppState | null>(null);
   const [filename, setFilename] = useState("");
+  const [legacyBackup, setLegacyBackup] = useState(false);
   const [choices, setChoices] = useState<Record<string, "existing" | "imported">>({});
   const [method, setMethod] = useState<"merge" | "replace">("merge");
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -105,42 +108,42 @@ export function Management({
       : panel === "rewards"
         ? "Teacher Rewards"
         : panel === "pin"
-        ? "Enter Teacher Mode"
-        : panel === "change-pin"
-          ? "Change teacher PIN"
-          : panel === "recovery"
-            ? "Reset local settings?"
-            : panel === "import"
-              ? "Restore a classroom backup"
-              : panel === "reset-all"
-                ? resetStep
-                  ? "Final confirmation: erase everything"
-                  : "Reset everything?"
-                : panel === "reset-student"
-                  ? `Reset ${student.name}?`
-                  : `Reset ${level?.name} ${level?.level}?`;
+          ? "Enter Teacher Mode"
+          : panel === "change-pin"
+            ? "Change teacher PIN"
+            : panel === "recovery"
+              ? "Reset local settings?"
+              : panel === "import"
+                ? "Restore a classroom backup"
+                : panel === "reset-all"
+                  ? resetStep
+                    ? "Final confirmation: erase everything"
+                    : "Reset everything?"
+                  : panel === "reset-student"
+                    ? `Reset ${student.name}?`
+                    : `Reset ${level?.name} ${level?.level}?`;
   const description =
     panel === "profiles"
       ? "First names or class nicknames only. Every profile has its own adventure."
       : panel === "rewards"
         ? "Grant, revoke, preview, inspect, or reset rewards without changing learning progress."
         : panel === "pin"
-        ? "Use the classroom PIN to open teacher controls."
-        : panel === "change-pin"
-          ? pinStep === "current"
-            ? "First, enter the current PIN."
-            : pinStep === "new"
-              ? "Choose a new PIN with 4–6 digits."
-              : "Enter the new PIN again to confirm."
-          : panel === "recovery"
-            ? "Resets difficulty to Core A2, audio to comfortable defaults with music Off, and the teacher PIN to the original classroom default. Exits Teacher Mode. Every student, avatar, and all progress at all difficulties are kept."
-            : panel === "import"
-              ? "Preview a versioned JSON backup before changing anything."
-              : panel === "reset-all"
-                ? "Deletes every profile, all progress, settings, and the teacher configuration on this device. Starts again with Class Team. Export a backup first."
-                : panel === "reset-student"
-                  ? `Deletes all Chapter 1 progress for ${student.name} at Easy A1, Core A2, and Challenging B1. Other students and classroom settings are kept.`
-                  : `Deletes ${student.name}’s ${level?.name} ${level?.level} progress, stars, attempts, power-ups, achievements, overrides, and reflection. Other difficulties and students are kept.`;
+          ? "Use the classroom PIN to open teacher controls."
+          : panel === "change-pin"
+            ? pinStep === "current"
+              ? "First, enter the current PIN."
+              : pinStep === "new"
+                ? "Choose a new PIN with 4–6 digits."
+                : "Enter the new PIN again to confirm."
+            : panel === "recovery"
+              ? "Resets difficulty to Core A2, audio to comfortable defaults with music Off, and the teacher PIN to the original classroom default. Exits Teacher Mode. Every student, avatar, and all progress at all difficulties are kept."
+              : panel === "import"
+                ? "Preview a versioned JSON backup before changing anything."
+                : panel === "reset-all"
+                  ? "Deletes every profile, all progress, settings, and the teacher configuration on this device. Starts again with Class Team. Export a backup first."
+                  : panel === "reset-student"
+                    ? `Deletes all Chapter 1 and Chapter 2 progress for ${student.name} at Easy A1, Core A2, and Challenging B1. Other students and classroom settings are kept.`
+                    : `Deletes ${student.name}’s ${level?.name} ${level?.level} progress, stars, attempts, power-ups, achievements, overrides, and reflection. Other difficulties and students are kept.`;
   const saveProfile = () => {
     const validation = validateName(name, app, editing ?? undefined);
     if (validation) {
@@ -216,8 +219,10 @@ export function Management({
     setImported(null);
     try {
       if (file.size > 5_000_000) throw new Error("Choose a backup smaller than 5 MB.");
-      const next = parseBackup(await file.text());
+      const raw = await file.text();
+      const next = parseBackup(raw);
       setImported(next);
+      setLegacyBackup(chapterOneOnlyBackup(raw));
       setFilename(file.name);
       setChoices({});
     } catch (e) {
@@ -601,16 +606,32 @@ export function Management({
                 <span>
                   Schema version {imported.schemaVersion} · {imported.profiles.length} profiles
                 </span>
+                {legacyBackup && (
+                  <span className="import-legacy">
+                    Chapter 1-only backup: Chapter 1 progress loads as saved and Chapter 2 starts
+                    empty for every student.
+                  </span>
+                )}
                 <div className="import-profile-preview">
                   {imported.profiles.map((p) => (
                     <div key={p.id}>
                       <strong>{p.name}</strong>
                       <span>
+                        Ch 1 ·{" "}
                         {difficulties
                           .map(
                             (d) =>
-                              `${d.level}: ${Object.keys(p.progress[d.id].scores).length}/8 islands · ${totalStars(p.progress[d.id])} stars`,
+                              `${d.level}: ${Object.keys(p.progress[d.id].scores).length}/8 · ${totalStars(p.progress[d.id])}★`,
                           )
+                          .join(" | ")}
+                      </span>
+                      <span>
+                        Ch 2 ·{" "}
+                        {difficulties
+                          .map((d) => {
+                            const ch2 = p.chapters?.ch2[d.id];
+                            return `${d.level}: ${ch2 ? Object.keys(ch2.scores).length : 0}/8 · ${ch2 ? chapterTwoStars(ch2) : 0}★`;
+                          })
                           .join(" | ")}
                       </span>
                     </div>
@@ -643,8 +664,9 @@ export function Management({
               ) : (
                 <>
                   <p className="import-note">
-                    Existing settings and PIN are kept. New names are added. Choose which profile to
-                    keep for each matching name.
+                    Existing settings and PIN are kept. New names are added. For each matching name,
+                    choose whose Chapter 1 record to keep; Chapter 2 records are always combined,
+                    keeping the higher score and any completed boss or Can-Do.
                   </p>
                   <div className="import-conflicts">
                     {imported.profiles

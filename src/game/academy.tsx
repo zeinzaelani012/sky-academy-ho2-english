@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { chapterOne, chapterLessons as lessons, chapterStageDefinitions as engineStages, chapterBossTasks as bossTasks } from "./chapter-content/manifest";
 import { TeacherGuidePanel } from "./teacher-guide-panel";
 import { ContentAuditPanel } from "./content-audit-panel";
+import { ClassOverviewPanel } from "./class-overview-panel";
 const { difficulties } = chapterOne;
 import {
   bossUnlocked,
@@ -49,11 +50,10 @@ import { ChapterHub, type ChapterSummary } from "./chapter-hub";
 import { ChapterTwoMap, ChapterTwoPrologue } from "./chapter-two-map";
 import { ChapterTwoLearningMenu } from "./chapter-two-learning";
 import { ChapterTwoStageView } from "./chapter-two-stage-view";
-import { chapterTwo, chapterTwoAsset, chapterTwoStagePlayable, type ChapterTwoStage } from "./chapter-content/chapter-two";
+import { chapterTwo, type ChapterTwoStage } from "./chapter-content/chapter-two";
 import { chapterTwoBossUnlocked, chapterTwoDestination, chapterTwoFinished, chapterTwoStageUnlocked, chapterTwoStars, freshChapterTwo, rateChapterTwoCanDo, submitChapterTwoCanDo, viewChapterTwoEpilogue, type ChapterId } from "./chapter-two-progress";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
-import { ArtImage } from "./art-image";
 import { narrativeArt, stageArt } from "./illustrations";
 import { vocabulary, stageVocabulary } from "./vocabulary";
 import { StageEngine } from "./stage-engine";
@@ -146,11 +146,11 @@ export function Academy() {
   const student = activeProfile(app);
   const chapterId = activeChapterId(app);
   const ch2 = chapterTwoProgress(app);
-  const [comingSoon, setComingSoon] = useState<ChapterTwoStage | null>(null);
   const chapterContext = useRef("");
   const [chapterPreview, setChapterPreview] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const audioSnapshot = useAudioSnapshot();
   const audioProgress = useRef<{ context: string; transactions: number; achievements: number; hp: number; mood: string; bossStatus: string; chapter: boolean } | null>(null);
   const [teacherMode, setTeacherMode] = useState(false);
@@ -187,7 +187,7 @@ export function Academy() {
     const scene: MusicScene = view === "bossBattle" || view === "bossStory" ? "boss" : ["epilogue", "chapterComplete"].includes(view) ? "celebration" : ["stage"].includes(view) ? "stage" : "map";
     classroomAudio.setScene(scene);
   }, [view, app.activeProfileId, state.difficulty, stageId]);
-  useEffect(() => { if (audioOpen || auditOpen || guideOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, guideOpen, modal, managementPanel]);
+  useEffect(() => { if (audioOpen || auditOpen || overviewOpen || guideOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, overviewOpen, guideOpen, modal, managementPanel]);
   const activeBoss = chapterId === "ch2" ? ch2.bossSession : state.bossSession;
   const activeChapterDone = chapterId === "ch2" ? chapterTwoFinished(ch2) : chapterFinished(state);
   useEffect(() => {
@@ -390,7 +390,7 @@ export function Academy() {
     setModal(null);
     setManagementPanel(panel);
   };
-  const teacherAction = (action: "stages" | "boss" | "powers" | "exit") => {
+  const teacherAction = (action: "stages" | "boss" | "powers" | "exit", target: ChapterId = chapterId) => {
     if (!teacherMode) {
       openPanel("pin");
       return;
@@ -402,7 +402,7 @@ export function Academy() {
       );
       return;
     }
-    if (action === "stages" && chapterId === "ch2") {
+    if (action === "stages" && target === "ch2") {
       setApp((a) => updateChapterTwo(a, (p) => ({ ...p, unlockAll: !p.unlockAll })));
       setToast(
         ch2.unlockAll
@@ -417,7 +417,7 @@ export function Academy() {
           : "All stages unlocked for this student and difficulty. No completion awarded.",
       );
     }
-    if (action === "boss" && chapterId === "ch2") {
+    if (action === "boss" && target === "ch2") {
       setApp((a) => updateChapterTwo(a, (p) => ({ ...p, unlockBoss: !p.unlockBoss })));
       setToast(
         ch2.unlockBoss
@@ -450,11 +450,6 @@ export function Academy() {
     if (!chapterTwoStageUnlocked(stage.order, ch2)) {
       const previous = chapterTwo.stages.find((s) => s.order === stage.order - 1);
       setToast(`Complete Stage ${stage.order - 1}${previous ? `: ${previous.title}` : ""} to unlock this stage.`);
-      return;
-    }
-    if (!chapterTwoStagePlayable(stage, state.difficulty)) {
-      setView("map");
-      setComingSoon(stage);
       return;
     }
     setCh2Order(stage.order);
@@ -510,6 +505,7 @@ export function Academy() {
       }}>
         <header className="topbar">
           <ContentAuditPanel teacherMode={teacherMode} open={auditOpen} container={stageElement} onClose={() => setAuditOpen(false)} />
+          {overviewOpen && <ClassOverviewPanel app={app} difficulty={state.difficulty} teacherMode={teacherMode} open={overviewOpen} container={stageElement} onClose={() => setOverviewOpen(false)} />}
           <Button
             variant="ghost"
             className="academy-brand"
@@ -629,6 +625,7 @@ export function Academy() {
               onPreviewAssessment={() => openAssessment(true)}
               onTeacherGuide={() => { setToast(""); setGuideOpen(true); }}
               onContentAudit={() => { if (teacherMode) { setToast(''); setAuditOpen(true); } }}
+              onClassOverview={() => { if (teacherMode) { setToast(''); setOverviewOpen(true); } }}
               onInventory={() => setView("inventory")}
               onAchievements={() => setView("achievements")}
             />
@@ -1139,37 +1136,6 @@ export function Academy() {
             </div>
           )}
         </AcademyModal>
-        <AcademyModal
-          title="Coming in next build phase"
-          description={comingSoon ? `Stage ${comingSoon.order}: ${comingSoon.title} · ${comingSoon.skill}` : ""}
-          open={comingSoon !== null}
-          onClose={() => setComingSoon(null)}
-          container={stageElement}
-        >
-          {comingSoon && (
-            <div className="coming-soon">
-              <ArtImage
-                art={chapterTwoAsset(comingSoon.assetId)}
-                className="coming-soon-art"
-              />
-              <p>{`${comingSoon.focus} Activities for this stage arrive in the next build. The Learning Menu is ready now.`}</p>
-              <div className="confirmation-actions">
-                <Button variant="outline" onClick={() => setComingSoon(null)}>
-                  Back to map
-                </Button>
-                <Button
-                  variant="adventure"
-                  onClick={() => {
-                    setComingSoon(null);
-                    openLearning("Vocabulary");
-                  }}
-                >
-                  <BookOpen /> Open Learning Menu
-                </Button>
-              </div>
-            </div>
-          )}
-        </AcademyModal>
         <Management
           panel={managementPanel}
           setPanel={setManagementPanel}
@@ -1186,13 +1152,13 @@ export function Academy() {
           rewardPreview={rewardPreview}
           setRewardPreview={setRewardPreview}
         />
-        {celebrationQueue[0] && !managementPanel && !modal && !audioOpen && !auditOpen && !guideOpen && (
+        {celebrationQueue[0] && !managementPanel && !modal && !audioOpen && !auditOpen && !overviewOpen && !guideOpen && (
           <AchievementCelebration
             record={celebrationQueue[0]}
             onSkip={skipCelebration}
           />
         )}
-        {toast && !modal && !managementPanel && !audioOpen && !auditOpen && !guideOpen && (
+        {toast && !modal && !managementPanel && !audioOpen && !auditOpen && !overviewOpen && !guideOpen && (
           <div className="academy-toast" role="status">
             <span className="toast-icon">
               <Check size={18} />

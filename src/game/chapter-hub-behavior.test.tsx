@@ -70,7 +70,7 @@ it("switches vocabulary groups and levels examples by difficulty", () => {
   expect(screen.getByRole("img", { name: "A ball behind a bucket" })).toBeInTheDocument();
 });
 
-it("enters Chapter 2 from the hub, saves the prologue, and shows coming-soon for unbuilt stages", async () => {
+it("enters Chapter 2 from the hub, saves the prologue, and keeps the boss locked until Stage 8", async () => {
   render(<Academy />);
   fireEvent.click(await screen.findByRole("button", { name: /^Chapters$/ }));
   const ch2 = await screen.findByRole("article", { name: "Chapter 2: Finding Things" });
@@ -83,9 +83,8 @@ it("enters Chapter 2 from the hub, saves the prologue, and shows coming-soon for
   fireEvent.click(await screen.findByRole("button", { name: /^5\. .* — locked$/ }));
   expect(await screen.findByText(/to unlock this stage/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${chapterTwo.boss.name} at`) }));
-  expect(
-    await screen.findByRole("dialog", { name: "Coming in next build phase" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/Complete Stage 8 at this difficulty to unlock The Clutter Magpie/)).toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Coming in next build phase" })).not.toBeInTheDocument();
   await waitFor(() => {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
     expect(saved.activeChapterId).toBe("ch2");

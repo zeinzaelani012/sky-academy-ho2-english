@@ -424,7 +424,7 @@ describe("Stages 7-8 progress", () => {
     const progress = chapterTwoProgress(reloaded);
     expect(Object.keys(progress.scores)).toHaveLength(8);
     expect(chapterTwoBossUnlocked(progress)).toBe(true);
-    expect(chapterTwo.boss.tasks.core).toHaveLength(0);
+    expect(chapterTwo.boss.tasks.core).toHaveLength(18);
     expect(projectState(reloaded)).toEqual(chapterOne);
     render(
       <ChapterTwoMap

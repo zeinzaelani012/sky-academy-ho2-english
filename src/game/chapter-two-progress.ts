@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { Difficulty } from "./content";
 import { starsForPercent, type StageSession, type WritingDraft } from "./state";
+import { powerUps, type PowerUpId } from "./rewards";
+import type { BossSession } from "./boss-progress";
 
 export const chapterIds = ["ch1", "ch2"] as const;
 export type ChapterId = (typeof chapterIds)[number];
@@ -14,6 +16,38 @@ const stageRecordSchema = z.object({
   attempts: z.number().int().min(0).max(100000).default(0),
 });
 const timestamp = z.number().int().min(0).max(4102444800000);
+const bossItemSchema = z.object({
+  attempts: z.number().int().min(0).max(2).default(0),
+  resolved: z.boolean().default(false),
+  success: z.boolean().default(false),
+  exhausted: z.boolean().default(false),
+  teacherAssisted: z.boolean().default(false),
+  answerRevealed: z.boolean().default(false),
+  shieldArmed: z.boolean().default(false),
+  speakingPoints: z.union([z.literal(0), z.literal(2), z.literal(3), z.null()]).default(null),
+  powerUps: z
+    .array(z.enum(powerUps.map((p) => p.id) as [PowerUpId, ...PowerUpId[]]))
+    .max(6)
+    .refine((items) => new Set(items).size === items.length)
+    .default([]),
+  optionOrder: z.array(z.string().min(1).max(500)).max(12).default([]),
+});
+export const bossSessionSchema = z.object({
+  version: z.literal(1),
+  battleId: z.string().min(1).max(100),
+  difficulty: z.enum(["easy", "core", "challenging"]),
+  hp: z.number().int().min(0).max(225),
+  current: z.number().int().min(0).max(17),
+  status: z.enum(["in-progress", "regroup", "victory"]),
+  paused: z.boolean(),
+  reviewing: z.boolean(),
+  attack: z.enum(["none", "telegraph", "attack", "done"]),
+  startedAt: timestamp,
+  items: z.array(bossItemSchema).length(18),
+});
+const starRating = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export const CHAPTER_TWO_CAN_DO_COUNT = 5;
+export const CHAPTER_TWO_EPILOGUE_BEATS = 3;
 const rubricSchema = z.object({
   taskCompletion: z.number().int().min(0).max(3).default(0),
   grammarUse: z.number().int().min(0).max(3).default(0),
@@ -48,8 +82,20 @@ export const chapterTwoProgressSchema = z.object({
   stages: z.record(stageKey, stageRecordSchema).default({}),
   sessions: z.record(stageKey, stageSessionSchema).default({}),
   bossComplete: z.boolean().default(false),
+  bossSession: bossSessionSchema.nullable().default(null),
+  bossRecord: stageRecordSchema.prefault({}),
+  epiloguePanel: z.number().int().min(0).max(CHAPTER_TWO_EPILOGUE_BEATS - 1).default(0),
+  epilogueViewedAt: timestamp.nullable().default(null),
+  canDo: z
+    .array(starRating.nullable())
+    .length(CHAPTER_TWO_CAN_DO_COUNT)
+    .default([null, null, null, null, null]),
+  canDoUpdatedAt: timestamp.default(0),
+  canDoSubmittedAt: timestamp.nullable().default(null),
+  /** Legacy pre-Phase 18 ratings; kept so older saves validate unchanged. */
   assessment: z.record(z.string().regex(/^[0-3]$/), rating).default({}),
   unlockAll: z.boolean().default(false),
+  unlockBoss: z.boolean().default(false),
 });
 export type ChapterTwoProgress = z.infer<typeof chapterTwoProgressSchema>;
 export type ChapterTwoRecords = Record<Difficulty, ChapterTwoProgress>;
@@ -74,8 +120,16 @@ export function freshChapterTwo(): ChapterTwoProgress {
     stages: {},
     sessions: {},
     bossComplete: false,
+    bossSession: null,
+    bossRecord: { bestScore: 0, bestTime: null, attempts: 0 },
+    epiloguePanel: 0,
+    epilogueViewedAt: null,
+    canDo: [null, null, null, null, null],
+    canDoUpdatedAt: 0,
+    canDoSubmittedAt: null,
     assessment: {},
     unlockAll: false,
+    unlockBoss: false,
   };
 }
 export function freshChapterRecords(): ChapterRecords {
@@ -88,13 +142,88 @@ export function chapterTwoStageUnlocked(order: number, progress: ChapterTwoProgr
   return order === 1 || progress.unlockAll || Boolean(progress.scores[String(order - 1)]);
 }
 export function chapterTwoBossUnlocked(progress: ChapterTwoProgress): boolean {
-  return progress.unlockAll || Boolean(progress.scores["8"]);
+  return progress.unlockAll || progress.unlockBoss || Boolean(progress.scores["8"]);
 }
 export function chapterTwoStars(progress: ChapterTwoProgress): number {
   return Object.values(progress.scores).reduce((sum, stars) => sum + stars, 0);
 }
 
 const noRecord = { bestScore: 0, bestTime: null, attempts: 0 };
+type StageRecord = z.infer<typeof stageRecordSchema>;
+function mergeRecord(a: StageRecord, b: StageRecord): StageRecord {
+  return {
+    bestScore: Math.max(a.bestScore, b.bestScore),
+    bestTime: a.bestTime === null || b.bestTime === null ? (a.bestTime ?? b.bestTime) : Math.min(a.bestTime, b.bestTime),
+    attempts: Math.max(a.attempts, b.attempts),
+  };
+}
+
+export function startChapterTwoBoss(progress: ChapterTwoProgress, session: BossSession): ChapterTwoProgress {
+  return {
+    ...progress,
+    bossSession: session,
+    bossRecord: { ...progress.bossRecord, attempts: progress.bossRecord.attempts + 1 },
+  };
+}
+/** Victory is recorded once per battle; replays only ever improve the best score and time. */
+export function saveChapterTwoBoss(
+  progress: ChapterTwoProgress,
+  session: BossSession,
+  mistakes: number,
+  elapsed: number,
+): ChapterTwoProgress {
+  const won = progress.bossSession?.status !== "victory" && session.status === "victory";
+  if (!won) return { ...progress, bossSession: session };
+  return {
+    ...progress,
+    bossSession: session,
+    bossComplete: true,
+    bossRecord: mergeRecord(progress.bossRecord, {
+      bestScore: Math.max(25, 100 - mistakes * 15),
+      bestTime: elapsed,
+      attempts: progress.bossRecord.attempts,
+    }),
+  };
+}
+export function viewChapterTwoEpilogue(progress: ChapterTwoProgress, panel: number, now: number): ChapterTwoProgress {
+  if (!progress.bossComplete || !Number.isInteger(panel) || panel < 0 || panel >= CHAPTER_TWO_EPILOGUE_BEATS) return progress;
+  const last = panel === CHAPTER_TWO_EPILOGUE_BEATS - 1;
+  return {
+    ...progress,
+    epiloguePanel: panel,
+    epilogueViewedAt: last ? (progress.epilogueViewedAt ?? now) : progress.epilogueViewedAt,
+  };
+}
+export function rateChapterTwoCanDo(
+  progress: ChapterTwoProgress,
+  index: number,
+  stars: number,
+  now: number,
+): ChapterTwoProgress {
+  if (progress.epilogueViewedAt === null || !Number.isInteger(index) || index < 0 || index >= CHAPTER_TWO_CAN_DO_COUNT || !starRating.safeParse(stars).success)
+    return progress;
+  const canDo = [...progress.canDo];
+  canDo[index] = stars as 1 | 2 | 3;
+  return { ...progress, canDo, canDoUpdatedAt: now };
+}
+export const chapterTwoCanDoReady = (progress: ChapterTwoProgress) => progress.canDo.every((r) => r !== null);
+export function submitChapterTwoCanDo(progress: ChapterTwoProgress, now: number): ChapterTwoProgress {
+  if (progress.epilogueViewedAt === null || !chapterTwoCanDoReady(progress)) return progress;
+  return { ...progress, canDoSubmittedAt: progress.canDoSubmittedAt ?? now };
+}
+export function chapterTwoFinished(progress: ChapterTwoProgress): boolean {
+  return progress.bossComplete && progress.epilogueViewedAt !== null && progress.canDoSubmittedAt !== null;
+}
+export type ChapterTwoDestination = "bossBattle" | "epilogue" | "assessment" | "chapterComplete" | "map" | "prologue";
+export function chapterTwoDestination(progress: ChapterTwoProgress): ChapterTwoDestination {
+  if (progress.bossSession?.status === "in-progress") return "bossBattle";
+  if (progress.bossComplete) {
+    if (progress.epilogueViewedAt === null) return "epilogue";
+    if (progress.canDoSubmittedAt === null) return "assessment";
+    return "chapterComplete";
+  }
+  return progress.prologueSeen ? "map" : "prologue";
+}
 export function startChapterTwoAttempt(
   progress: ChapterTwoProgress,
   order: number,
@@ -188,25 +317,27 @@ function mergeOne(existing: ChapterTwoProgress, imported: ChapterTwoProgress): C
   const stages = { ...imported.stages };
   for (const [stage, record] of Object.entries(existing.stages)) {
     const other = stages[stage];
-    stages[stage] = other
-      ? {
-          bestScore: Math.max(record.bestScore, other.bestScore),
-          bestTime:
-            record.bestTime === null || other.bestTime === null
-              ? (record.bestTime ?? other.bestTime)
-              : Math.min(record.bestTime, other.bestTime),
-          attempts: Math.max(record.attempts, other.attempts),
-        }
-      : record;
+    stages[stage] = other ? mergeRecord(record, other) : record;
   }
+  const ratings = existing.canDoUpdatedAt >= imported.canDoUpdatedAt ? existing : imported;
+  const earliest = (a: number | null, b: number | null) =>
+    a === null || b === null ? (a ?? b) : Math.min(a, b);
   return {
     prologueSeen: existing.prologueSeen || imported.prologueSeen,
     scores,
     stages,
     sessions: mergeSessions(existing.sessions, imported.sessions),
     bossComplete: existing.bossComplete || imported.bossComplete,
+    bossSession: existing.bossSession ?? imported.bossSession,
+    bossRecord: mergeRecord(existing.bossRecord, imported.bossRecord),
+    epiloguePanel: existing.epiloguePanel,
+    epilogueViewedAt: earliest(existing.epilogueViewedAt, imported.epilogueViewedAt),
+    canDo: [...ratings.canDo],
+    canDoUpdatedAt: ratings.canDoUpdatedAt,
+    canDoSubmittedAt: earliest(existing.canDoSubmittedAt, imported.canDoSubmittedAt),
     assessment: { ...imported.assessment, ...existing.assessment },
     unlockAll: existing.unlockAll,
+    unlockBoss: existing.unlockBoss,
   };
 }
 function mergeSessions(

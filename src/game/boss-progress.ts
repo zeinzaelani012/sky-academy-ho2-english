@@ -87,6 +87,11 @@ export function bossMoodFor(hp: number, currentItemIndex: number): BossMood {
   if (currentItemIndex >= 6 || hp <= 120) return "rage";
   return "full";
 }
+export function chapterTwoBossMood(hp: number): BossMood {
+  if (hp <= 45) return "low";
+  if (hp <= 120) return "rage";
+  return "full";
+}
 /** Item numbers are one-based. Item 12 itself may break the seal after it is completed. */
 export function bossHpAfterSuccess(hp: number, itemNumber: number): number {
   const sealFloor = itemNumber < FINAL_SEAL_ITEM ? 15 : 0;
@@ -160,7 +165,10 @@ export function answerBossItem(
     items: session.items.map((old, index) => (index === session.current ? nextItem : old)),
   };
 }
-export function advanceBoss(session: BossSession): BossSession {
+export function advanceBoss(
+  session: BossSession,
+  moodFor: (hp: number, currentItemIndex: number) => BossMood = bossMoodFor,
+): BossSession {
   if (session.status !== "in-progress" || session.paused) return session;
   const old = currentBossItem(session);
   if (!old || (!old.resolved && !old.exhausted)) return session;
@@ -171,7 +179,7 @@ export function advanceBoss(session: BossSession): BossSession {
     return { ...session, items, status: session.hp > 0 ? "regroup" : "victory" };
   }
   const current = session.current + 1;
-  const mood = bossMoodFor(session.hp, current);
+  const mood = moodFor(session.hp, current);
   return {
     ...session,
     items,

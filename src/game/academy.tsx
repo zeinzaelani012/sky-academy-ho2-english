@@ -50,7 +50,7 @@ import { ChapterTwoMap, ChapterTwoPrologue } from "./chapter-two-map";
 import { ChapterTwoLearningMenu } from "./chapter-two-learning";
 import { ChapterTwoStageView } from "./chapter-two-stage-view";
 import { chapterTwo, chapterTwoAsset, chapterTwoStagePlayable, type ChapterTwoStage } from "./chapter-content/chapter-two";
-import { chapterTwoStageUnlocked, chapterTwoStars, type ChapterId } from "./chapter-two-progress";
+import { chapterTwoBossUnlocked, chapterTwoDestination, chapterTwoFinished, chapterTwoStageUnlocked, chapterTwoStars, freshChapterTwo, rateChapterTwoCanDo, submitChapterTwoCanDo, viewChapterTwoEpilogue, type ChapterId } from "./chapter-two-progress";
 import { TeacherDashboard, ProfileAvatar, type ManagementPanel } from "./dashboard";
 import { Management } from "./management";
 import { ArtImage } from "./art-image";
@@ -75,8 +75,11 @@ import {
   bossRecoveredIndependently,
   newlyUsedBossPowers,
   bossMoodFor,
+  chapterTwoBossMood,
   type BossSession,
 } from "./boss-progress";
+import { applyChapterTwoBossPower, commitChapterTwoBoss, startChapterTwoBattle } from "./chapter-two-boss-flow";
+import { ChapterTwoCanDo, ChapterTwoComplete, ChapterTwoEpilogue, chapterTwoBossTheme } from "./chapter-two-finale";
 
 import { Epilogue, CanDoAssessment, ChapterComplete } from "./chapter-views";
 import { AudioSettingsPanel } from "./audio-panel";
@@ -143,7 +146,7 @@ export function Academy() {
   const student = activeProfile(app);
   const chapterId = activeChapterId(app);
   const ch2 = chapterTwoProgress(app);
-  const [comingSoon, setComingSoon] = useState<ChapterTwoStage | "boss" | null>(null);
+  const [comingSoon, setComingSoon] = useState<ChapterTwoStage | null>(null);
   const chapterContext = useRef("");
   const [chapterPreview, setChapterPreview] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
@@ -185,9 +188,12 @@ export function Academy() {
     classroomAudio.setScene(scene);
   }, [view, app.activeProfileId, state.difficulty, stageId]);
   useEffect(() => { if (audioOpen || auditOpen || guideOpen || modal || managementPanel) classroomAudio.stopSpeech(); }, [audioOpen, auditOpen, guideOpen, modal, managementPanel]);
+  const activeBoss = chapterId === "ch2" ? ch2.bossSession : state.bossSession;
+  const activeChapterDone = chapterId === "ch2" ? chapterTwoFinished(ch2) : chapterFinished(state);
   useEffect(() => {
-    const context = `${app.activeProfileId}:${state.difficulty}`;
-    const next = { context, transactions: state.rewards.transactions.length, achievements: state.rewards.achievements.length, hp: state.bossSession?.hp ?? 225, mood: state.bossSession ? bossMoodFor(state.bossSession.hp, state.bossSession.current) : "full", bossStatus: state.bossSession?.status ?? "none", chapter: chapterFinished(state) };
+    const context = `${app.activeProfileId}:${state.difficulty}:${chapterId}`;
+    const mood = !activeBoss ? "full" : chapterId === "ch2" ? chapterTwoBossMood(activeBoss.hp) : bossMoodFor(activeBoss.hp, activeBoss.current);
+    const next = { context, transactions: state.rewards.transactions.length, achievements: state.rewards.achievements.length, hp: activeBoss?.hp ?? 225, mood, bossStatus: activeBoss?.status ?? "none", chapter: activeChapterDone };
     const previous = audioProgress.current;
     audioProgress.current = next;
     if (!previous || previous.context !== context) return;
@@ -197,7 +203,7 @@ export function Academy() {
     else if (next.mood === "rage" && previous.mood !== "rage") classroomAudio.effect("rage");
     else if (next.hp < previous.hp) classroomAudio.effect("boss-hit");
     else if (next.transactions > previous.transactions) classroomAudio.effect("power");
-  }, [state.rewards.transactions.length, state.rewards.achievements.length, state.bossSession, state.chapter.completedAt, app.activeProfileId, state.difficulty]);
+  }, [state.rewards.transactions.length, state.rewards.achievements.length, activeBoss, activeChapterDone, app.activeProfileId, state.difficulty, chapterId]);
   useEffect(() => {
     if (!stageElement) return;
     const resize = () => {
@@ -259,7 +265,7 @@ export function Academy() {
       bossBattle: "Observatory Battle",
       epilogue: "Epilogue",
       assessment: "Can-Do Reflection",
-      chapterComplete: "Chapter 1 Complete",
+      chapterComplete: chapterId === "ch2" ? "Chapter 2 Complete" : "Chapter 1 Complete",
       learning: "Learning Menu",
       inventory: "Inventory",
       achievements: "Achievements",
@@ -278,9 +284,9 @@ export function Academy() {
       return;
     }
     if (chapterPreview) return;
-    const resume = view === "epilogue" || view === "assessment" || view === "chapterComplete" ? view : null;
+    const resume = chapterId === "ch1" && (view === "epilogue" || view === "assessment" || view === "chapterComplete") ? view : null;
     if (state.chapter.resume !== resume) setState(s => ({ ...s, chapter: { ...s.chapter, resume } }));
-  }, [ready, view, app.activeProfileId, state.difficulty, chapterPreview]);
+  }, [ready, view, app.activeProfileId, state.difficulty, chapterPreview, chapterId]);
   const skipCelebration = useCallback(() => setCelebrationQueue((queue) => queue.slice(1)), []);
   const difficulty = difficulties.find((d) => d.id === state.difficulty) ?? difficulties[1];
   const lesson = lessons.find((l) => l.id === stageId) ?? lessons[0];
@@ -299,6 +305,7 @@ export function Academy() {
     if (preview && !teacherMode) return;
     if (!preview && !state.bossComplete) { setToast("Defeat the Muddle Master at this difficulty to unlock the epilogue."); return; }
     setChapterPreview(preview);
+    showChapterOne();
     if (replay && !preview) setState(s => viewEpilogue(s, 0, false, Date.now()));
     setView("epilogue");
   };
@@ -306,6 +313,7 @@ export function Academy() {
     if (preview && !teacherMode) return;
     if (!preview && (!state.bossComplete || state.chapter.viewedAt === null)) { setToast("View the epilogue after restoring the timetable to begin Can-Do reflection."); return; }
     setChapterPreview(preview);
+    showChapterOne();
     if (!preview) setState(s => ({ ...s, rewards: markChecklistViewed(s.rewards, s.difficulty, Date.now(), openWritingSubmissions(s.sessions[8]?.drafts), 2) }));
     setView("assessment");
   };
@@ -342,14 +350,33 @@ export function Academy() {
       started: state.prologueSeen || Object.keys(state.scores).length > 0 },
     { id: "ch2", number: 2, title: chapterTwo.title, subtitle: chapterTwo.subtitle, boss: chapterTwo.boss.name,
       stagesDone: Object.keys(ch2.scores).length, stars: chapterTwoStars(ch2), bossDefeated: ch2.bossComplete,
-      canDo: `${Object.keys(ch2.assessment).length}/${chapterTwo.canDo.length} Can-Do goals rated`,
+      canDo: chapterTwoFinished(ch2) ? "Chapter 2 complete · Can-Do reflection submitted" : `${ch2.canDo.filter((r) => r !== null).length}/${chapterTwo.canDo.length} Can-Do goals rated`,
       started: ch2.prologueSeen || Object.keys(ch2.scores).length > 0 },
   ];
   const enterChapter = (id: ChapterId) => {
     if (id === "ch1") { continueAdventure(); return; }
     setApp(a => setActiveChapter(a, "ch2"));
     setChapterPreview(false);
-    setView(ch2.prologueSeen ? "map" : "prologue");
+    setView(chapterTwoView(ch2));
+  };
+  const chapterTwoView = (progress: typeof ch2): View => {
+    const destination = chapterTwoDestination(progress);
+    return destination === "bossBattle" ? "bossStory" : destination;
+  };
+  const visitChapterTwoBoss = () => {
+    if (!chapterTwoBossUnlocked(ch2)) {
+      setToast("Complete Stage 8 at this difficulty to unlock The Clutter Magpie.");
+      return;
+    }
+    setView("bossStory");
+  };
+  const startChapterTwoBoss = () => {
+    setApp((a) => startChapterTwoBattle(a, createBossBattle(a.settings.difficulty, newBossBattleId(), Date.now(), chapterTwo.boss.tasks)));
+    setView("bossBattle");
+  };
+  const switchChapterTwoDifficulty = (id: typeof state.difficulty) => {
+    setState((s) => ({ ...s, difficulty: id }));
+    setView(chapterTwoView(student.chapters?.ch2[id] ?? freshChapterTwo()));
   };
   const openPanel = (panel: ManagementPanel) => {
     if (panel === "rewards" && !teacherMode) {
@@ -390,7 +417,14 @@ export function Academy() {
           : "All stages unlocked for this student and difficulty. No completion awarded.",
       );
     }
-    if (action === "boss") {
+    if (action === "boss" && chapterId === "ch2") {
+      setApp((a) => updateChapterTwo(a, (p) => ({ ...p, unlockBoss: !p.unlockBoss })));
+      setToast(
+        ch2.unlockBoss
+          ? "Normal Clutter Magpie lock restored. Completed progress is kept."
+          : "The Clutter Magpie unlocked for this student and difficulty. No stage results changed.",
+      );
+    } else if (action === "boss") {
       setState((s) => ({ ...s, unlockBoss: !s.unlockBoss }));
       setToast(
         state.unlockBoss
@@ -438,6 +472,13 @@ export function Academy() {
       return commitBossUpdate(s, next, rewardPreview && teacherMode);
     });
   }, [rewardPreview, teacherMode]);
+  const updateChapterTwoBoss = useCallback((update: BossSession | ((session: BossSession) => BossSession)) => {
+    setApp((a) => {
+      const session = chapterTwoProgress(a).bossSession;
+      if (!session) return a;
+      return commitChapterTwoBoss(a, typeof update === "function" ? update(session) : update, rewardPreview && teacherMode, Date.now());
+    });
+  }, [rewardPreview, teacherMode, setApp]);
   const useBossPower = (id: PowerUpId) => {
     setState((s) => {
       if (!s.bossSession) return s;
@@ -612,7 +653,7 @@ export function Academy() {
               studentAvatar={student.avatar}
               onProfiles={() => openPanel("profiles")}
               onStage={openChapterTwoStage}
-              onBoss={() => setComingSoon("boss")}
+              onBoss={visitChapterTwoBoss}
               onLearning={openLearning}
               onPrologue={() => setView("prologue")}
               onHub={() => setView("chapters")}
@@ -783,7 +824,7 @@ export function Academy() {
               nextLabel={stageId < 8 ? "Next island" : "Visit observatory"}
             />
           )}
-          {view === "bossStory" && (
+          {view === "bossStory" && chapterId === "ch1" && (
             <BossBriefing
               difficulty={state.difficulty}
               session={state.bossSession}
@@ -792,7 +833,7 @@ export function Academy() {
               onBack={() => setView("map")}
             />
           )}
-          {view === "bossBattle" && state.bossSession && (
+          {view === "bossBattle" && chapterId === "ch1" && state.bossSession && (
             <BossBattle
               key={`${app.activeProfileId}-${state.difficulty}-${state.bossSession.battleId}`}
               difficulty={state.difficulty}
@@ -812,7 +853,7 @@ export function Academy() {
               onRequestTeacher={() => openPanel("pin")}
             />
           )}
-          {view === "epilogue" && (state.bossComplete || (chapterPreview && teacherMode)) && (
+          {view === "epilogue" && chapterId === "ch1" && (state.bossComplete || (chapterPreview && teacherMode)) && (
             <Epilogue key={`${student.id}-${state.difficulty}-${chapterPreview}`} state={state} studentName={student.name} preview={chapterPreview && teacherMode} onBack={() => { setChapterPreview(false); setView("map"); }} onPanel={(panel, conclusion) => setState(s => viewEpilogue(s, panel, conclusion, Date.now(), chapterPreview))} onReflection={() => openAssessment(chapterPreview)} />
           )}
           {view === "inventory" && (
@@ -845,7 +886,7 @@ export function Academy() {
               onEpilogue={() => openEpilogue()}
             />
           )}
-          {view === "assessment" && ((state.bossComplete && state.chapter.viewedAt !== null) || (chapterPreview && teacherMode)) && (
+          {view === "assessment" && chapterId === "ch1" && ((state.bossComplete && state.chapter.viewedAt !== null) || (chapterPreview && teacherMode)) && (
             <CanDoAssessment key={`${student.id}-${state.difficulty}-${chapterPreview}`} state={state} studentName={student.name} preview={chapterPreview && teacherMode} teacherMode={teacherMode} container={stageElement} onBack={() => { setChapterPreview(false); setView("dashboard"); }} onChoose={(index, rating) => setState(s => chooseConfidence(s, index, rating, Date.now(), chapterPreview))} onSubmit={() => {
               if (chapterPreview) return;
               const now = Date.now();
@@ -853,7 +894,73 @@ export function Academy() {
               setView("chapterComplete");
             }} onReset={() => { if (teacherMode && !chapterPreview) setState(s => resetReflection(s, Date.now())); }} />
           )}
-          {view === "chapterComplete" && chapterFinished(state) && <ChapterComplete state={state} studentName={student.name} onDashboard={() => setView("dashboard")} onReview={() => openAssessment()} onEpilogue={() => openEpilogue(false, true)} onExport={exportClassroom} />}
+          {view === "chapterComplete" && chapterId === "ch1" && chapterFinished(state) && <ChapterComplete state={state} studentName={student.name} onDashboard={() => setView("dashboard")} onReview={() => openAssessment()} onEpilogue={() => openEpilogue(false, true)} onExport={exportClassroom} />}
+          {view === "bossStory" && chapterId === "ch2" && (
+            <BossBriefing
+              theme={chapterTwoBossTheme}
+              difficulty={state.difficulty}
+              session={ch2.bossSession}
+              complete={ch2.bossComplete}
+              onStart={() => ch2.bossSession ? setView("bossBattle") : startChapterTwoBoss()}
+              onBack={() => setView("map")}
+            />
+          )}
+          {view === "bossBattle" && chapterId === "ch2" && ch2.bossSession && (
+            <BossBattle
+              key={`ch2-${app.activeProfileId}-${state.difficulty}-${ch2.bossSession.battleId}`}
+              theme={chapterTwoBossTheme}
+              difficulty={state.difficulty}
+              session={ch2.bossSession}
+              rewards={state.rewards}
+              teacherMode={teacherMode}
+              rewardPreview={rewardPreview}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              musicVolume={state.volume}
+              container={stageElement}
+              onUpdate={updateChapterTwoBoss}
+              onPower={(id) => setApp((a) => applyChapterTwoBossPower(a, id, rewardPreview && teacherMode, Date.now()))}
+              onEpilogue={() => { setApp((a) => updateChapterTwo(a, (p) => viewChapterTwoEpilogue(p, 0, Date.now()))); setView("epilogue"); }}
+              onRetry={startChapterTwoBoss}
+              onExit={() => setView("map")}
+              onRequestTeacher={() => openPanel("pin")}
+            />
+          )}
+          {view === "epilogue" && chapterId === "ch2" && ch2.bossComplete && (
+            <ChapterTwoEpilogue
+              progress={ch2}
+              difficulty={state.difficulty}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              onPanel={(panel) => setApp((a) => updateChapterTwo(a, (p) => viewChapterTwoEpilogue(p, panel, Date.now())))}
+              onCanDo={() => setView("assessment")}
+              onMap={() => setView("map")}
+            />
+          )}
+          {view === "assessment" && chapterId === "ch2" && ch2.epilogueViewedAt !== null && (
+            <ChapterTwoCanDo
+              progress={ch2}
+              difficulty={state.difficulty}
+              studentName={student.name}
+              voiceURI={state.voiceURI}
+              speechVolume={state.speechVolume}
+              onRate={(index, stars) => setApp((a) => updateChapterTwo(a, (p) => rateChapterTwoCanDo(p, index, stars, Date.now())))}
+              onSubmit={() => { setApp((a) => updateChapterTwo(a, (p) => submitChapterTwoCanDo(p, Date.now()))); setView("chapterComplete"); }}
+              onBack={() => setView("map")}
+            />
+          )}
+          {view === "chapterComplete" && chapterId === "ch2" && chapterTwoFinished(ch2) && (
+            <ChapterTwoComplete
+              progress={ch2}
+              records={student.chapters?.ch2 ?? { easy: freshChapterTwo(), core: freshChapterTwo(), challenging: freshChapterTwo() }}
+              difficulty={state.difficulty}
+              studentName={student.name}
+              onHub={() => setView("chapters")}
+              onDifficulty={switchChapterTwoDifficulty}
+              onEpilogue={() => { setApp((a) => updateChapterTwo(a, (p) => viewChapterTwoEpilogue(p, 0, Date.now()))); setView("epilogue"); }}
+              onReview={() => setView("assessment")}
+            />
+          )}
         </main>
         <footer className="stage-footer">
           <nav aria-label="Main navigation">
@@ -1034,13 +1141,7 @@ export function Academy() {
         </AcademyModal>
         <AcademyModal
           title="Coming in next build phase"
-          description={
-            comingSoon === "boss"
-              ? `${chapterTwo.boss.name} · ${chapterTwo.boss.place} · ${chapterTwo.boss.maxHP} HP`
-              : comingSoon
-                ? `Stage ${comingSoon.order}: ${comingSoon.title} · ${comingSoon.skill}`
-                : ""
-          }
+          description={comingSoon ? `Stage ${comingSoon.order}: ${comingSoon.title} · ${comingSoon.skill}` : ""}
           open={comingSoon !== null}
           onClose={() => setComingSoon(null)}
           container={stageElement}
@@ -1048,14 +1149,10 @@ export function Academy() {
           {comingSoon && (
             <div className="coming-soon">
               <ArtImage
-                art={chapterTwoAsset(comingSoon === "boss" ? chapterTwo.boss.assetIds[0] ?? "ch2-map" : comingSoon.assetId)}
+                art={chapterTwoAsset(comingSoon.assetId)}
                 className="coming-soon-art"
               />
-              <p>
-                {comingSoon === "boss"
-                  ? `The ${chapterTwo.boss.taskCount}-item battle against ${chapterTwo.boss.name} is being built. Practise the Chapter 2 words and grammar so your class is ready.`
-                  : `${comingSoon.focus} Activities for this stage arrive in the next build. The Learning Menu is ready now.`}
-              </p>
+              <p>{`${comingSoon.focus} Activities for this stage arrive in the next build. The Learning Menu is ready now.`}</p>
               <div className="confirmation-actions">
                 <Button variant="outline" onClick={() => setComingSoon(null)}>
                   Back to map

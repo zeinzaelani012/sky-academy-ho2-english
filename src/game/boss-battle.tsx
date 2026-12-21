@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import type { Difficulty } from "./content";
 import { difficulties } from "./content";
 import type { BossTask } from "./boss-tasks";
-import { chapterBossTasks as bossTasks } from "./chapter-content/manifest";
+import { chapterBossTasks } from "./chapter-content/manifest";
 import {
   advanceBoss,
   answerBossItem,
@@ -47,14 +47,64 @@ import {
   type BossItemProgress,
   type BossSession,
 } from "./boss-progress";
-import { bossArt, narrativeArt } from "./illustrations";
+import { bossArt, narrativeArt, type BossMood, type Illustration } from "./illustrations";
 import { ArtImage } from "./art-image";
 import { AcademyModal, StoryPanel } from "./shared";
 import { classroomAudio } from "./audio-manager";
-import { openListeningScript } from "./listening-script";
+import { openListeningScript, type ScriptMeta } from "./listening-script";
 import { PronounceButton, useSpeech } from "./speech";
 import { powerUps, type PowerUpId, type RewardState } from "./rewards";
 import { PowerIcon } from "./reward-views";
+
+/** Chapter-specific names, art, and story copy; the battle rules stay shared. */
+export interface BossTheme {
+  tasks: Record<Difficulty, BossTask[]>;
+  art: Record<BossMood, Illustration>;
+  approachArt: Illustration;
+  name: string;
+  place: string;
+  moodFor: (hp: number, currentItemIndex: number) => BossMood;
+  briefingTitle: string;
+  briefingIntro: string;
+  goal: string;
+  sealName: string;
+  sealBadge: string;
+  sealHelp?: string;
+  scriptMeta?: ScriptMeta;
+  missLine: string;
+  rageLine: string | null;
+  attackTelegraph: string;
+  attackName: string;
+  regroupEyebrow: string;
+  regroupTitle: string;
+  victoryTitle: string;
+  victoryBody: string;
+  victoryChips: string[];
+  victoryChipsLabel: string;
+}
+export const chapterOneBossTheme: BossTheme = {
+  tasks: chapterBossTasks,
+  art: bossArt,
+  approachArt: narrativeArt.approach,
+  name: "Muddle Master",
+  place: "Muddle Observatory",
+  moodFor: bossMoodFor,
+  briefingTitle: "Restore the final timetable.",
+  briefingIntro: "The Muddle Master has scattered the academy’s timetable gears. Work together through all eight skill areas and help him put every class back in its proper place.",
+  goal: "restore the timetable",
+  sealName: "Final Timetable Seal",
+  sealBadge: "Final Timetable Seal active through Item 12",
+  missLine: "Oh! That gear slipped.",
+  rageLine: null,
+  attackTelegraph: "Muddle Attack incoming…",
+  attackName: "Paper Shuffle!",
+  regroupEyebrow: "BATTLE COMPLETE · TIME TO REGROUP",
+  regroupTitle: "Good learning, team.",
+  victoryTitle: "The Chapter 1 timetable is restored!",
+  victoryBody: "Every gear is glowing in the right order. The Muddle Master retreats with a grateful wave, ready to organise his satchel.",
+  victoryChips: ["9:00 · English", "12:00 · Friday break", "1:00 · Art"],
+  victoryChipsLabel: "Timetable repairing itself",
+};
 
 export function BossBriefing({
   difficulty,
@@ -62,32 +112,34 @@ export function BossBriefing({
   complete,
   onStart,
   onBack,
+  theme = chapterOneBossTheme,
 }: {
   difficulty: Difficulty;
   session: BossSession | null;
   complete: boolean;
   onStart: () => void;
   onBack: () => void;
+  theme?: BossTheme;
 }) {
   const level = difficulties.find((item) => item.id === difficulty);
   const action = session?.status === "in-progress" ? "Resume Battle" : session?.status === "regroup" ? "View Regroup" : session?.status === "victory" ? "View Victory" : complete ? "Replay Battle" : "Start Battle";
   return (
     <StoryPanel
-      art={narrativeArt.approach}
-      eyebrow={`CHAPTER BOSS · MUDDLE OBSERVATORY · ${level?.level}`}
-      title="Restore the final timetable."
+      art={theme.approachArt}
+      eyebrow={`CHAPTER BOSS · ${theme.place.toUpperCase()} · ${level?.level}`}
+      title={theme.briefingTitle}
       action={action}
       onAction={onStart}
       onBack={onBack}
     >
-      <p>The Muddle Master has scattered the academy’s timetable gears. Work together through all eight skill areas and help him put every class back in its proper place.</p>
+      <p>{theme.briefingIntro}</p>
       <div className="boss-brief-rules" aria-label="Battle rules">
         <span><strong>225 HP</strong> starting health</span>
         <span><strong>18 items</strong> at {level?.name} {level?.level}</span>
         <span><strong>15 damage</strong> per successful counter</span>
-        <span><strong>15 successes</strong> restore the timetable</span>
+        <span><strong>15 successes</strong> {theme.goal}</span>
       </div>
-      <p>One incorrect answer brings a hint and one retry. After a second miss, the answer is explained without damage. The Final Timetable Seal keeps HP at 15 or more until Item 12 is complete.</p>
+      <p>One incorrect answer brings a hint and one retry. After a second miss, the answer is explained without damage. The {theme.sealName} keeps HP at 15 or more until Item 12 is complete.{theme.sealHelp ? ` ${theme.sealHelp}` : ""}</p>
       {session && <div className="story-callout"><Telescope size={22} /><span>Saved battle: Item {session.current + 1} of 18 · {session.hp} HP · {successfulCounters(session)} successful counters</span></div>}
     </StoryPanel>
   );
@@ -100,6 +152,8 @@ function BossListening({
   speech,
   onReveal,
   difficulty,
+  place,
+  scriptMeta,
 }: {
   task: BossTask;
   item: BossItemProgress;
@@ -107,6 +161,8 @@ function BossListening({
   speech: ReturnType<typeof useSpeech>;
   onReveal: () => void;
   difficulty: Difficulty;
+  place: string;
+  scriptMeta: ScriptMeta | undefined;
 }) {
   const [scriptOpen, setScriptOpen] = useState(false);
   const [tabBlocked, setTabBlocked] = useState(false);
@@ -117,7 +173,7 @@ function BossListening({
       <Button variant="outline" size="sm" disabled={!speech.available} onClick={() => speech.speak(task.script ?? "", 0.58)}><Volume2 /> Slow replay</Button>
       <Button variant="outline" size="sm" disabled={!speech.speaking} onClick={speech.stop}><Square /> Stop</Button>
       {teacherMode && <Button variant="outline" size="sm" aria-expanded={scriptOpen || item.answerRevealed} onClick={() => { setScriptOpen((value) => !value); onReveal(); }}><FileText /> {scriptOpen || item.answerRevealed ? "Hide script" : "Teacher script"}</Button>}
-      {teacherMode && <Button variant="outline" size="sm" onClick={() => { if (!openListeningScript("Muddle Observatory", Number(task.id.match(/\d+$/)?.[0] ?? 1), task.script ?? "", difficulties.find(level => level.id === difficulty)?.level ?? "Selected classroom difficulty")) setTabBlocked(true); }}><FileText /> Open Listening Script</Button>}
+      {teacherMode && <Button variant="outline" size="sm" onClick={() => { if (!openListeningScript(place, Number(task.id.match(/\d+$/)?.[0] ?? 1), task.script ?? "", difficulties.find(level => level.id === difficulty)?.level ?? "Selected classroom difficulty", scriptMeta ? { ...scriptMeta, label: task.id } : undefined)) setTabBlocked(true); }}><FileText /> Open Listening Script</Button>}
       {tabBlocked && <p role="status">The new tab was blocked. Use Teacher script to read the announcement here.</p>}
       <span role="status">{!speech.available ? "Audio unavailable — the teacher can open and read the hidden script." : speech.error || (speech.speaking ? "Playing…" : "Audio starts only when you press a button.")}</span>
       {(scriptOpen || item.answerRevealed) && teacherMode && <blockquote className="boss-script">{task.script}</blockquote>}
@@ -205,6 +261,7 @@ export function BossBattle({
   onExit,
   onRequestTeacher,
   onEpilogue,
+  theme = chapterOneBossTheme,
 }: {
   difficulty: Difficulty;
   session: BossSession;
@@ -221,7 +278,10 @@ export function BossBattle({
   onExit: () => void;
   onRequestTeacher: () => void;
   onEpilogue: () => void;
+  theme?: BossTheme;
 }) {
+  const bossTasks = theme.tasks;
+  const bossArt = theme.art;
   const task = bossTasks[difficulty][session.current] ?? bossTasks[difficulty][0]!;
   const item = currentBossItem(session);
   const speech = useSpeech(voiceURI, speechVolume);
@@ -231,7 +291,7 @@ export function BossBattle({
   const [powerMessage, setPowerMessage] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
   const level = difficulties.find((entry) => entry.id === difficulty);
-  const mood = bossMoodFor(session.hp, session.current);
+  const mood = theme.moodFor(session.hp, session.current);
   const counters = successfulCounters(session);
   const attacking = mood === "rage" && (session.attack === "telegraph" || session.attack === "attack");
   const locked = session.paused || attacking || item.resolved || item.exhausted;
@@ -284,18 +344,18 @@ export function BossBattle({
   if (session.status === "regroup") return (
     <section className="boss-end boss-regroup">
       <div className="boss-end-art"><ArtImage art={bossArt[mood]} eager /><span>We can regroup and try a new route.</span></div>
-      <div className="boss-end-copy"><span className="eyebrow">BATTLE COMPLETE · TIME TO REGROUP</span><Trophy size={48} /><h1>Good learning, team.</h1><p>You finished all 18 items with {counters} successful counters. The timetable needs <strong>15 successful counters</strong> to be restored.</p><p>Your eight stage completions, writing drafts, achievements, and inventory are safe. Try the battle again whenever your class is ready.</p><div className="boss-result-stats"><span><strong>{counters} / 15</strong> successful counters</span><span><strong>{session.hp} HP</strong> remaining</span></div><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="adventure" onClick={onRetry}><RotateCcw /> Retry Battle</Button></div></div>
+      <div className="boss-end-copy"><span className="eyebrow">{theme.regroupEyebrow}</span><Trophy size={48} /><h1>{theme.regroupTitle}</h1><p>You finished all 18 items with {counters} successful counters. You need <strong>15 successful counters</strong> to {theme.goal}.</p><p>Your eight stage completions, writing drafts, achievements, and inventory are safe. Try the battle again whenever your class is ready.</p><div className="boss-result-stats"><span><strong>{counters} / 15</strong> successful counters</span><span><strong>{session.hp} HP</strong> remaining</span></div><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="adventure" onClick={onRetry}><RotateCcw /> Retry Battle</Button></div></div>
     </section>
   );
   if (session.status === "victory") return (
     <section className="boss-end boss-victory">
-      <div className="boss-end-art"><ArtImage art={bossArt.low} eager className="boss-retreat" /><div className="repair-timetable" aria-label="Timetable repairing itself"><span>9:00 · English</span><span>12:00 · Friday break</span><span>1:00 · Art</span></div></div>
-      <div className="boss-end-copy"><span className="eyebrow">MUDDLE OBSERVATORY · VICTORY</span><Trophy size={52} /><h1>The Chapter 1 timetable is restored!</h1><p>Every gear is glowing in the right order. The Muddle Master retreats with a grateful wave, ready to organise his satchel.</p><div className="boss-result-stats"><span><strong>0 HP</strong> timetable restored</span><span><strong>{counters}</strong> successful counters</span><span><strong>{level?.level}</strong> completed</span></div><p className="boss-saved-note"><Check /> Victory is saved for this student and difficulty.</p><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="outline" onClick={onRetry}><RotateCcw /> Replay Battle</Button><Button variant="adventure" onClick={onEpilogue}>Continue to Epilogue <ArrowRight /></Button></div></div>
+      <div className="boss-end-art"><ArtImage art={bossArt.low} eager className="boss-retreat" /><div className="repair-timetable" aria-label={theme.victoryChipsLabel}>{theme.victoryChips.map((chip) => <span key={chip}>{chip}</span>)}</div></div>
+      <div className="boss-end-copy"><span className="eyebrow">{theme.place.toUpperCase()} · VICTORY</span><Trophy size={52} /><h1>{theme.victoryTitle}</h1><p>{theme.victoryBody}</p><div className="boss-result-stats"><span><strong>0 HP</strong> {theme.name} defeated</span><span><strong>{counters}</strong> successful counters</span><span><strong>{level?.level}</strong> completed</span></div><p className="boss-saved-note"><Check /> Victory is saved for this student and difficulty.</p><div className="result-actions"><Button variant="outline" onClick={onExit}><ArrowLeft /> Return to Map</Button><Button variant="outline" onClick={onRetry}><RotateCcw /> Replay Battle</Button><Button variant="adventure" onClick={onEpilogue}>Continue to Epilogue <ArrowRight /></Button></div></div>
     </section>
   );
 
   return (
-    <section className={`boss-battle boss-mood-${mood} ${attacking ? "boss-attacking" : ""}`} aria-label="Muddle Master boss battle">
+    <section className={`boss-battle boss-mood-${mood} ${attacking ? "boss-attacking" : ""}`} aria-label={`${theme.name} boss battle`}>
       <div className="boss-toolbar">
         <Button variant="outline" size="sm" onClick={onExit}><ArrowLeft /> Map</Button>
         <span className="eyebrow">ITEM {session.current + 1} / 18 · {task.skill.toUpperCase()}</span>
@@ -308,26 +368,26 @@ export function BossBattle({
       {teacherMode && teacherOpen && <div className="boss-teacher-controls" aria-label="Teacher battle controls"><strong><KeyRound /> Teacher controls</strong><Button size="sm" variant="outline" disabled={item.resolved} onClick={() => onUpdate(revealBossAnswer(session))}><Eye /> Reveal answer</Button><Button size="sm" variant="outline" disabled={item.resolved} onClick={teacherSuccess}><Check /> Mark successful · 15 damage</Button><Button size="sm" variant="outline" disabled={item.resolved} onClick={() => onUpdate(teacherResolveBoss(session, false))}><SkipForward /> Skip without damage</Button><Button size="sm" variant="outline" onClick={() => onUpdate(setBossPaused(session, true))}><Pause /> Pause</Button><Button size="sm" variant="outline" onClick={() => setResetOpen(true)}><RotateCcw /> Reset battle</Button><span>Teacher-assisted items are recorded and excluded from independent recovery credit.</span></div>}
       <div className="boss-play-grid">
         <div className="boss-question-panel">
-          <div className="boss-task-heading"><span>{task.kind === "speaking" ? "Teacher-rated speaking" : task.script ? "Listen, then answer" : task.kind === "arrange" ? "Build the sentence" : task.kind === "multi-select" ? "Select every correct answer" : task.kind === "sort" ? "Sort every word" : "Your counter"}</span>{session.current < 11 && <small><KeyRound /> Final Timetable Seal active through Item 12</small>}</div>
+          <div className="boss-task-heading"><span>{task.kind === "speaking" ? "Teacher-rated speaking" : task.script ? "Listen, then answer" : task.kind === "arrange" ? "Build the sentence" : task.kind === "multi-select" ? "Select every correct answer" : task.kind === "sort" ? "Sort every word" : "Your counter"}</span>{session.current < 11 && <small title={theme.sealHelp ?? theme.sealBadge}><KeyRound /> {theme.sealBadge}</small>}</div>
           {task.display && <article className="boss-display"><h2>{task.display.title}</h2>{task.display.lines.map((line) => <p key={line}>{line}</p>)}</article>}
           <h1>{task.prompt}</h1>{!task.script && <div className="boss-prompt-audio"><PronounceButton text={task.prompt} label="boss prompt" speech={speech} />{speech.speaking && <span role="status">Playing…</span>}</div>}
-          {task.script && <BossListening difficulty={difficulty} task={task} item={item} teacherMode={teacherMode} speech={speech} onReveal={() => onUpdate(revealBossAnswer(session))} />}
+          {task.script && <BossListening difficulty={difficulty} place={theme.place} scriptMeta={theme.scriptMeta} task={task} item={item} teacherMode={teacherMode} speech={speech} onReveal={() => onUpdate(revealBossAnswer(session))} />}
           {item.powerUps.includes("golden-quill") && <div className="boss-quill-support"><Sparkles /><span><strong>Golden Quill organisation support</strong>Plan the subject first, then the verb and details. Check each required part before submitting. No words are written for you.</span></div>}
           {item.answerRevealed && <div className="boss-answer-key"><Eye /><span><strong>Teacher answer key</strong>{answerText}</span></div>}
           <BossTaskInput key={`${session.battleId}-${session.current}-${item.attempts}-${item.powerUps.includes("second-chance-feather")}`} task={task} item={item} speech={speech} teacherMode={teacherMode} disabled={locked} onSubmit={submit} onRate={rate} onReveal={() => onUpdate(revealBossAnswer(session))} />
           {powerMessage && <div className="boss-power-message" role="status"><Zap />{powerMessage}</div>}
           <div className={`boss-feedback ${item.resolved && item.success ? "success" : item.exhausted || item.attempts > 0 ? "wrong" : ""}`} aria-live="polite">
             {!item.attempts && !item.resolved && <><Lightbulb /><p>{item.powerUps.includes("hint-lantern") ? task.hint : item.shieldArmed ? "Star Shield is ready. Choose your answer carefully." : "Work together. You have one retry if your first answer is not correct."}</p></>}
-            {item.attempts === 1 && !item.resolved && !item.exhausted && <><Lightbulb /><p><strong>Muddle Master: “Oh! That gear slipped.”</strong> {item.powerUps.includes("star-shield") ? "Star Shield softened the attack. " : ""}{task.hint} Try once more.</p></>}
+            {item.attempts === 1 && !item.resolved && !item.exhausted && <><Lightbulb /><p><strong>{theme.name}: “{theme.missLine}”</strong> {item.powerUps.includes("star-shield") ? "Star Shield softened the attack. " : ""}{task.hint} Try once more.</p></>}
             {item.exhausted && !item.resolved && <><Eye /><p><strong>Answer: {answerText}.</strong> {task.explanation} Advance without damage, or use a Second Chance Feather if available.</p></>}
             {item.resolved && item.success && <><Check /><p><strong>Successful counter! Exactly 15 damage.</strong> {item.teacherAssisted ? "Teacher-assisted item recorded. " : ""}{task.explanation}</p></>}
             {item.resolved && !item.success && <><Eye /><p><strong>No damage on this item.</strong> {item.teacherAssisted ? "Teacher skip recorded. " : ""}{task.explanation}</p></>}
           </div>
-          <div className="boss-question-actions"><span>{removed.length ? `Word Compass removed: ${removed.join(", ")}` : item.powerUps.length ? `Supports used: ${item.powerUps.map((id) => powerUps.find((power) => power.id === id)?.name).join(" · ")}` : "No fast reactions required."}</span>{(item.resolved || item.exhausted) && <Button variant="adventure" onClick={() => onUpdate(advanceBoss(session))}>{session.current === 17 ? "See battle result" : item.exhausted ? "Advance without damage" : "Next item"}<ArrowRight /></Button>}</div>
+          <div className="boss-question-actions"><span>{removed.length ? `Word Compass removed: ${removed.join(", ")}` : item.powerUps.length ? `Supports used: ${item.powerUps.map((id) => powerUps.find((power) => power.id === id)?.name).join(" · ")}` : "No fast reactions required."}</span>{(item.resolved || item.exhausted) && <Button variant="adventure" onClick={() => onUpdate(advanceBoss(session, theme.moodFor))}>{session.current === 17 ? "See battle result" : item.exhausted ? "Advance without damage" : "Next item"}<ArrowRight /></Button>}</div>
         </div>
         <aside className="boss-status-panel">
-          <div className="boss-portrait"><ArtImage art={bossArt[mood]} eager /><span className={`boss-mood-label mood-${mood}`}>{mood === "full" ? "Full health" : mood === "rage" ? "Rage · comically flustered" : "Low health · hopeful"}</span>{attacking && <div className={`boss-attack ${session.attack}`} role="status"><strong>{session.attack === "telegraph" ? "Muddle Attack incoming…" : "Paper Shuffle!"}</strong><span>{session.attack === "telegraph" ? "Watch the warning. Answer positions will stay fixed." : "A visual story event only — no progress is lost."}</span></div>}</div>
-          <div className="boss-hp-card"><div><strong>Muddle Master</strong><span>{session.hp} / 225 HP</span></div><progress max={225} value={session.hp} aria-label={`Muddle Master health: ${session.hp} of 225`} /><div className="boss-hp-scale"><span>225</span><span>Seal 15</span><span>0</span></div></div>
+          <div className="boss-portrait"><ArtImage art={bossArt[mood]} eager /><span className={`boss-mood-label mood-${mood}`}>{mood === "full" ? "Full health" : mood === "rage" ? "Rage · comically flustered" : "Low health · hopeful"}</span>{mood === "rage" && theme.rageLine && !attacking && <p className="boss-rage-line" role="status">“{theme.rageLine}”</p>}{theme.sealHelp && session.hp <= 15 && session.current < 11 && <p className="boss-seal-hold" role="status"><KeyRound /> {theme.sealHelp}</p>}{attacking && <div className={`boss-attack ${session.attack}`} role="status"><strong>{session.attack === "telegraph" ? theme.attackTelegraph : theme.attackName}</strong><span>{session.attack === "telegraph" ? "Watch the warning. Answer positions will stay fixed." : "A visual story event only — no progress is lost."}</span></div>}</div>
+          <div className="boss-hp-card"><div><strong>{theme.name}</strong><span>{session.hp} / 225 HP</span></div><progress max={225} value={session.hp} aria-label={`${theme.name} health: ${session.hp} of 225`} /><div className="boss-hp-scale"><span>225</span><span>Seal 15</span><span>0</span></div></div>
           <div className="boss-battle-notes"><span><Check /> Correct on either attempt: 15 damage</span><span><Lightbulb /> First miss: useful hint + one retry</span><span><ShieldCheck /> Attacks never hurt student progress</span></div>
         </aside>
       </div>
@@ -345,6 +405,11 @@ export function BossBattle({
   );
 }
 
-export function createBossBattle(difficulty: Difficulty, battleId: string, startedAt: number): BossSession {
-  return newBossSession(difficulty, bossTasks[difficulty], battleId, startedAt);
+export function createBossBattle(
+  difficulty: Difficulty,
+  battleId: string,
+  startedAt: number,
+  tasks: Record<Difficulty, BossTask[]> = chapterBossTasks,
+): BossSession {
+  return newBossSession(difficulty, tasks[difficulty], battleId, startedAt);
 }

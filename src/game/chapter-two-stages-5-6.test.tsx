@@ -108,12 +108,12 @@ describe("Chapter 2 Stages 5-6 content", () => {
     }
   });
 
-  it("makes Stages 5-6 playable while the boss stays a placeholder", () => {
+  it("makes Stages 5-6 playable alongside the 18-item boss bank", () => {
     const byOrder = (o: number) => chapterTwo.stages.find((s) => s.order === o)!;
     for (const d of levels) {
       expect(byOrder(5).tasks[d]).toHaveLength(10);
       expect(byOrder(6).tasks[d]).toHaveLength(10);
-      expect(chapterTwo.boss.tasks[d]).toHaveLength(0);
+      expect(chapterTwo.boss.tasks[d]).toHaveLength(18);
     }
   });
 });

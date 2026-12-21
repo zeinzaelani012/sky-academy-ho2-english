@@ -10,7 +10,17 @@ export const bossSkills = [
   "Writing",
   "Schedule comprehension",
 ] as const;
-export type BossSkill = (typeof bossSkills)[number];
+export const chapterTwoBossSkills = [
+  "Vocabulary",
+  "Grammar",
+  "Reading",
+  "Science & Spatial Logic",
+  "Listening",
+  "Speaking",
+  "Phonics",
+  "Writing",
+] as const;
+export type BossSkill = (typeof bossSkills)[number] | (typeof chapterTwoBossSkills)[number];
 export type BossTaskKind = "choice" | "text" | "arrange" | "multi-select" | "sort" | "speaking";
 export interface BossTask {
   id: string;

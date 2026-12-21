@@ -5,6 +5,7 @@ import { chapterTwoBossArt, chapterTwoMap, chapterTwoScenes } from "./chapter-tw
 import { chapterTwoStageDefinitions } from "./chapter-two-stages";
 import { chapterTwoVocabulary } from "./chapter-two-vocabulary";
 import { chapterTwoGuide } from "./chapter-two-guide";
+import { chapterTwoBossTasks } from "./chapter-two-boss";
 
 export type Leveled = Record<Difficulty, string>;
 export type ChapterTwoIcon =
@@ -278,39 +279,60 @@ const transitions: Record<number, ChapterTwoScene> = {
 const epilogue: ChapterTwoScene[] = [
   {
     id: "ch2-epilogue-1",
-    title: "Everything in Its Place",
+    title: "The Satchel Clicks Open",
     assetId: "ch2-art-boss-low",
     text: {
-      easy: "The Magpie is sorry. It gives back the things. Thank you, Magpie!",
-      core: "The dizzy Magpie gives back every missing thing. “Sorry!” it chirps. The team puts everything back in its place.",
+      easy: "Click! The satchel opens. The towels, soap, and toothbrushes fly back to the shelves. The shovels, buckets, and ropes go back to the porch.",
+      core: "Click! The brass satchel opens at last. Towels, soap, and toothbrushes float back to their shelves and hooks, and the shovels, buckets, and ropes return to the porch racks.",
       challenging:
-        "Dizzy but cheerful, the Magpie returns every item it borrowed. The team thanks it kindly and puts each thing back exactly where it belongs.",
+        "With a final click, the brass satchel springs open. One by one, the towels, soap, and toothbrushes drift back to their shelves and hooks, while the shovels, buckets, and ropes settle neatly onto the porch racks.",
     },
   },
   {
     id: "ch2-epilogue-2",
+    title: "A New Job for the Magpie",
+    assetId: "ch2-art-swoop",
+    text: {
+      easy: "Amina, Bilal, Chen, Sofia, and Teacher Farah talk to the Magpie. “I want to help with Guest Day!” it says. Now it is the Lost-and-Found Helper!",
+      core: "Amina, Bilal, Chen, Sofia, and Teacher Farah discover the truth: the Magpie only took shiny, tidy things because it wanted to help with Guest Day. The team gives it a new job as the Sky Academy Lost-and-Found Helper.",
+      challenging:
+        "As Amina, Bilal, Chen, Sofia, and Teacher Farah listen, they realise the Magpie only collected shiny, tidy things because it longed to help set up Guest Day. Instead of scolding it, the team offers it a proper role: the Sky Academy Lost-and-Found Helper.",
+    },
+  },
+  {
+    id: "ch2-epilogue-3",
     title: "Happy Guest Day!",
     assetId: "ch2-art-epilogue",
     text: {
-      easy: "The guests are here! The courtyard is tidy. Everyone is happy.",
-      core: "The guests arrive, and the courtyard looks wonderful. Everyone enjoys fruit, juice, and a happy Guest Day together.",
+      easy: "The guests are here! The Courtyard Garden is sunny. There are halal fruit trays and mint tea. The guests see the Ant Observatory. Everyone is happy.",
+      core: "The guests arrive at the sunny Courtyard Garden. They enjoy halal fruit trays and mint tea, rest in tidy guest rooms, and take a proud tour of the Ant Observatory.",
       challenging:
-        "When the guests arrive, the courtyard is welcoming and tidy. Over fruit and juice, the friends realise that teamwork and clear questions helped them find every missing thing.",
+        "Guests arrive to a sunny Courtyard Garden, where halal fruit trays and fresh mint tea are waiting. After seeing the tidy guest rooms, they follow the friends on a proud tour of the Ant Observatory — and the Lost-and-Found Helper hasn’t lost a single thing.",
     },
   },
 ];
 
 export const chapterTwoCanDo = [
-  { text: "I can name things in a home and a yard.", example: "sink, towel, porch, shovel" },
   {
-    text: "I can say where things are with in, on, and under.",
-    example: "The soap is on the counter.",
+    text: "I can name washroom, cottage, and courtyard objects.",
+    example: "sink, towel, soap, porch, shovel, bucket",
   },
   {
-    text: "I can ask and answer Where…? and yes/no location questions.",
-    example: "Is the ball under the bush? No, it isn’t.",
+    text: "I can ask and answer where things are using in, on, under, Where is / Where are, and It's / They're.",
+    example: "Where are the towels? They're on the hooks.",
   },
-  { text: "I can hear and say /r/ and /l/ sounds.", example: "rake / lake, right / lights" },
+  {
+    text: "I can read and listen to clues to find missing items.",
+    example: "The comb isn’t on the counter. It’s behind the sink.",
+  },
+  {
+    text: "I can talk and write about ant colonies and where things are in our classroom.",
+    example: "The queen is in the deepest room. My bag is next to the door.",
+  },
+  {
+    text: "I can hear and say /r/ and /l/ words.",
+    example: "lake / rake, lights / right, rope, fly",
+  },
 ] as const;
 
 const assets: Record<string, Illustration> = {
@@ -360,7 +382,7 @@ export const chapterTwo = {
         Array.from({ length: 18 }, (_, i) => chapterTwoBossTaskId(id, i)),
       ]),
     ) as Record<Difficulty, string[]>,
-    tasks: emptyBank(),
+    tasks: chapterTwoBossTasks,
   },
 };
 

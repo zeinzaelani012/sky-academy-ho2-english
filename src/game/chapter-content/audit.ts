@@ -134,7 +134,7 @@ export function runContentAudit(chapter: ChapterManifest = chapterOne): ContentA
     const prompts = new Map<string,string>();
     for (const task of tasks) {
       unique(task.id, 'Boss save ID'); unique(task.contentId, 'Boss task ID');
-      require(task.difficulty === d.id && task.stageId === chapter.boss.id && chapter.boss.skills.includes(task.skill), 'Boss assignment', [task.contentId], 'Invalid difficulty, location, or skill.');
+      require(task.difficulty === d.id && task.stageId === chapter.boss.id && (chapter.boss.skills as readonly string[]).includes(task.skill), 'Boss assignment', [task.contentId], 'Invalid difficulty, location, or skill.');
       require(bossKinds.includes(task.kind), 'Boss task type', [task.contentId], 'Unsupported boss mechanic.');
       require(text(task.prompt) && text(task.hint) && text(task.explanation) && task.answers.length > 0 && task.answers.every(text), 'Boss content', [task.contentId], 'Missing prompt, feedback, or answer data.');
       const signature = norm([task.prompt, task.script, task.display?.lines.join('|')].filter(text).join('|'));
